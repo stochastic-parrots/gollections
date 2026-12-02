@@ -39,6 +39,15 @@ func TestKeyedHashSetFromSeq(t *testing.T) {
 	assert.ElementsMatch(t, []member{first, {ID: 2, Name: "second"}}, slices.Collect(values.All()))
 }
 
+func TestKeyedHashSetFromSource(t *testing.T) {
+	first := member{ID: 1, Name: "first"}
+	data := []member{first, {ID: 1, Name: "duplicate"}, {ID: 2}}
+	values := set.KeyedHashSetFromSource(memberID, set.SourceFromSlice(data))
+	data[0] = member{ID: 3}
+
+	assert.ElementsMatch(t, []member{first, {ID: 2}}, slices.Collect(values.All()))
+}
+
 func TestKeyedHashSet_FromMap(t *testing.T) {
 	first := member{ID: 1, Name: "first"}
 	input := map[int]member{1: first}
@@ -85,7 +94,7 @@ func TestKeyedHashSet_FromMap_SymmetricDifferenceWithPreservesMap(t *testing.T) 
 	values := set.KeyedHashSetFromMap(memberID, input)
 
 	assert.Equal(t, 1, values.SymmetricDifferenceWith(
-		set.SourceFromSlice([]member{{ID: 1, Name: "inserted"}}),
+		set.KeyedHashSetFromSource(memberID, set.SourceFromSlice([]member{{ID: 1, Name: "inserted"}})),
 	))
 	assert.Equal(t, member{ID: 1, Name: "inserted"}, input[1])
 

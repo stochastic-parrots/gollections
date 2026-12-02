@@ -32,8 +32,8 @@ func TestFactoriesImplementSet(t *testing.T) {
 	var _ set.Source[member] = set.NewKeyedHashSet(memberID, 0)
 	var _ set.Algebra[int, *set.HashSet[int]] = set.NewHashSet[int](0)
 	var _ set.Algebra[member, *set.KeyedHashSet[member, int]] = set.NewKeyedHashSet(memberID, 0)
-	var _ set.InPlaceAlgebra[int] = set.NewHashSet[int](0)
-	var _ set.InPlaceAlgebra[member] = set.NewKeyedHashSet(memberID, 0)
+	var _ set.InPlaceAlgebra[int, *set.HashSet[int]] = set.NewHashSet[int](0)
+	var _ set.InPlaceAlgebra[member, *set.KeyedHashSet[member, int]] = set.NewKeyedHashSet(memberID, 0)
 }
 
 func TestConcreteZeroValues(t *testing.T) {
@@ -141,38 +141,36 @@ func TestConcreteZeroValue_SymmetricDifferenceWith(t *testing.T) {
 	assert.True(t, values.Contains(1))
 }
 
-func TestInPlaceAlgebra_ReadonlyAlias(t *testing.T) {
+func TestInPlaceAlgebra_ReceiverAlias(t *testing.T) {
 	t.Run("HashSet", func(t *testing.T) {
 		values := set.HashSetFrom([]int{1, 2})
-		view := set.AsReadonly(values)
 
-		assert.Zero(t, values.UnionWith(view))
-		assert.Zero(t, values.IntersectWith(view))
-		assert.Zero(t, values.SymmetricDifferenceWith(view, view))
+		assert.Zero(t, values.UnionWith(values))
+		assert.Zero(t, values.IntersectWith(values))
+		assert.Zero(t, values.SymmetricDifferenceWith(values, values))
 		assert.ElementsMatch(t, []int{1, 2}, slices.Collect(values.All()))
 
-		assert.Equal(t, 2, values.SymmetricDifferenceWith(view))
+		assert.Equal(t, 2, values.SymmetricDifferenceWith(values))
 		assert.True(t, values.IsEmpty())
 
 		values.Add(1, 2)
-		assert.Equal(t, 2, values.DifferenceWith(view))
+		assert.Equal(t, 2, values.DifferenceWith(values))
 		assert.True(t, values.IsEmpty())
 	})
 
 	t.Run("KeyedHashSet", func(t *testing.T) {
 		values := set.KeyedHashSetFrom(memberID, []member{{ID: 1}, {ID: 2}})
-		view := set.AsReadonly(values)
 
-		assert.Zero(t, values.UnionWith(view))
-		assert.Zero(t, values.IntersectWith(view))
-		assert.Zero(t, values.SymmetricDifferenceWith(view, view))
+		assert.Zero(t, values.UnionWith(values))
+		assert.Zero(t, values.IntersectWith(values))
+		assert.Zero(t, values.SymmetricDifferenceWith(values, values))
 		assert.ElementsMatch(t, []member{{ID: 1}, {ID: 2}}, slices.Collect(values.All()))
 
-		assert.Equal(t, 2, values.SymmetricDifferenceWith(view))
+		assert.Equal(t, 2, values.SymmetricDifferenceWith(values))
 		assert.True(t, values.IsEmpty())
 
 		values.Add(member{ID: 1}, member{ID: 2})
-		assert.Equal(t, 2, values.DifferenceWith(view))
+		assert.Equal(t, 2, values.DifferenceWith(values))
 		assert.True(t, values.IsEmpty())
 	})
 }

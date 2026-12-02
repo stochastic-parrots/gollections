@@ -85,8 +85,8 @@ func ExampleHashSet_Union() {
 	// [1 2 3]
 }
 
-func ExampleSourceFromSlice() {
-	result := set.NewHashSet[int](0).Union(set.SourceFromSlice([]int{1, 2, 2}))
+func ExampleHashSetFromSource() {
+	result := set.HashSetFromSource(set.SourceFromSlice([]int{1, 2, 2}))
 
 	fmt.Println(slices.Sorted(result.All()))
 

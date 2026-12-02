@@ -55,111 +55,6 @@ func NewKeyedHashSetCloneMap[T any, K comparable](values map[K]T, keyOf func(T) 
 	return NewKeyedHashSetFromMap(maps.Clone(values), keyOf)
 }
 
-// NewKeyedHashSetIntersection builds the intersection of sources while
-// preserving representatives from the first source.
-func NewKeyedHashSetIntersection[T any, K comparable](
-	keyOf func(T) K,
-	sources ...Source[T],
-) *KeyedHashSet[T, K] {
-	if len(sources) == 0 {
-		return NewKeyedHashSet(0, keyOf)
-	}
-	for _, source := range sources {
-		if source.Len() == 0 {
-			return NewKeyedHashSet(0, keyOf)
-		}
-	}
-	if len(sources) == 1 {
-		result := NewKeyedHashSet(sources[0].Len(), keyOf)
-		result.unionWithSource(sources[0])
-		return result
-	}
-
-	filterIdx := 1
-	for idx := 2; idx < len(sources); idx++ {
-		if sources[idx].Len() < sources[filterIdx].Len() {
-			filterIdx = idx
-		}
-	}
-
-	var result *KeyedHashSet[T, K]
-	if sources[0].Len() <= sources[filterIdx].Len() {
-		result = NewKeyedHashSet(sources[0].Len(), keyOf)
-		result.unionWithSource(sources[0])
-		result.intersectWith(sources[filterIdx])
-	} else {
-		keys := collectKeyedKeys(sources[filterIdx], keyOf)
-		result = NewKeyedHashSet(min(sources[0].Len(), len(keys)), keyOf)
-		for value := range sources[0].All() {
-			key := keyOf(value)
-			_, exists := keys[key]
-			if !exists {
-				continue
-			}
-			if _, duplicate := result.values[key]; !duplicate {
-				result.values[key] = value
-			}
-		}
-	}
-
-	for idx, source := range sources[1:] {
-		sourceIdx := idx + 1
-		if sourceIdx != filterIdx {
-			result.intersectWith(source)
-		}
-		if len(result.values) == 0 {
-			break
-		}
-	}
-	return result
-}
-
-// NewKeyedHashSetDifference builds the difference of sources directly in the
-// returned set while preserving representatives from the first source.
-func NewKeyedHashSetDifference[T any, K comparable](
-	keyOf func(T) K,
-	sources ...Source[T],
-) *KeyedHashSet[T, K] {
-	if len(sources) == 0 {
-		return NewKeyedHashSet(0, keyOf)
-	}
-
-	result := NewKeyedHashSet(sources[0].Len(), keyOf)
-	result.unionWithSource(sources[0])
-	for _, source := range sources[1:] {
-		if sourceSet, ok := source.(*KeyedHashSet[T, K]); ok {
-			for _, value := range sourceSet.values {
-				delete(result.values, keyOf(value))
-			}
-		} else {
-			for value := range source.All() {
-				delete(result.values, keyOf(value))
-			}
-		}
-		if len(result.values) == 0 {
-			break
-		}
-	}
-	return result
-}
-
-// NewKeyedHashSetSymmetricDifference builds the symmetric difference of
-// sources directly in the returned set. A surviving identity uses the
-// representative from the last source that toggles it into the result.
-func NewKeyedHashSetSymmetricDifference[T any, K comparable](
-	keyOf func(T) K,
-	sources ...Source[T],
-) *KeyedHashSet[T, K] {
-	if len(sources) == 0 {
-		return NewKeyedHashSet(0, keyOf)
-	}
-
-	result := NewKeyedHashSet(sources[0].Len(), keyOf)
-	result.unionWithSource(sources[0])
-	toggleKeyedSources(result, sources[1:])
-	return result
-}
-
 // Len returns the number of distinct keys in the set.
 //
 // Complexity: O(1).
@@ -233,22 +128,20 @@ func (set *KeyedHashSet[T, K]) Clone() *KeyedHashSet[T, K] {
 //
 // Complexity: O(N + sum of operand lengths) on average, plus keyOf calls.
 func (set *KeyedHashSet[T, K]) Union(
-	others ...Source[T],
+	others ...*KeyedHashSet[T, K],
 ) *KeyedHashSet[T, K] {
-	if len(others) == 1 {
-		if otherSet, ok := others[0].(*KeyedHashSet[T, K]); ok && otherSet == set {
-			return set.Clone()
-		}
+	if len(others) == 1 && others[0] == set {
+		return set.Clone()
 	}
 
 	// Reserve for the receiver and one largest source; summing overlaps can
 	// allocate far more map storage than the union needs.
 	capacity := len(set.values)
-	largestSource := 0
+	largest := 0
 	for _, other := range others {
-		largestSource = max(largestSource, other.Len())
+		largest = max(largest, other.Len())
 	}
-	result := NewKeyedHashSet(capacity+largestSource, set.keyOf)
+	result := NewKeyedHashSet(capacity+largest, set.keyOf)
 	maps.Copy(result.values, set.values)
 	result.UnionWith(others...)
 	return result
@@ -260,15 +153,13 @@ func (set *KeyedHashSet[T, K]) Union(
 // Complexity: O(N * len(others) + sum of operand lengths) on average, plus keyOf
 // calls.
 func (set *KeyedHashSet[T, K]) Intersection(
-	others ...Source[T],
+	others ...*KeyedHashSet[T, K],
 ) *KeyedHashSet[T, K] {
 	if len(others) == 0 {
 		return set.Clone()
 	}
-	if len(others) == 1 {
-		if otherSet, ok := others[0].(*KeyedHashSet[T, K]); ok && otherSet == set {
-			return set.Clone()
-		}
+	if len(others) == 1 && others[0] == set {
+		return set.Clone()
 	}
 	if len(set.values) == 0 {
 		return NewKeyedHashSet(0, set.keyOf)
@@ -279,20 +170,11 @@ func (set *KeyedHashSet[T, K]) Intersection(
 		}
 	}
 
-	filterIdx := smallestSource(others)
-	keys := collectKeyedMatches(others[filterIdx], set.keyOf, set.values)
-	matches := 0
-	for key := range set.values {
-		if _, exists := keys[key]; exists {
-			matches++
-		}
-	}
-	result := NewKeyedHashSet(matches, set.keyOf)
-	for key, value := range set.values {
-		_, exists := keys[key]
-		if exists {
-			result.values[key] = value
-		}
+	filterIdx := smallestSet(others)
+	keys := set.matchingKeys(others[filterIdx])
+	result := NewKeyedHashSet(len(keys), set.keyOf)
+	for key := range keys {
+		result.values[key] = set.values[key]
 	}
 
 	for idx, other := range others {
@@ -311,7 +193,7 @@ func (set *KeyedHashSet[T, K]) Intersection(
 //
 // Complexity: O(N + sum of operand lengths) on average, plus keyOf calls.
 func (set *KeyedHashSet[T, K]) Difference(
-	others ...Source[T],
+	others ...*KeyedHashSet[T, K],
 ) *KeyedHashSet[T, K] {
 	if len(others) == 0 {
 		return set.Clone()
@@ -319,22 +201,13 @@ func (set *KeyedHashSet[T, K]) Difference(
 
 	excluded := make(map[K]struct{})
 	for _, other := range others {
-		if otherSet, ok := other.(*KeyedHashSet[T, K]); ok && otherSet == set {
+		if other == set {
 			return NewKeyedHashSet(0, set.keyOf)
 		}
-		if otherSet, ok := other.(*KeyedHashSet[T, K]); ok {
-			for _, value := range otherSet.values {
-				key := set.keyOf(value)
-				if _, exists := set.values[key]; exists {
-					excluded[key] = struct{}{}
-				}
-			}
-		} else {
-			for value := range other.All() {
-				key := set.keyOf(value)
-				if _, exists := set.values[key]; exists {
-					excluded[key] = struct{}{}
-				}
+		for _, value := range other.values {
+			key := set.keyOf(value)
+			if _, exists := set.values[key]; exists {
+				excluded[key] = struct{}{}
 			}
 		}
 		if len(excluded) == len(set.values) {
@@ -357,40 +230,47 @@ func (set *KeyedHashSet[T, K]) Difference(
 //
 // Complexity: O(N + sum of operand lengths) on average, plus keyOf calls.
 func (set *KeyedHashSet[T, K]) SymmetricDifference(
-	others ...Source[T],
+	others ...*KeyedHashSet[T, K],
 ) *KeyedHashSet[T, K] {
-	if len(others) == 1 {
-		if otherSet, ok := others[0].(*KeyedHashSet[T, K]); ok && otherSet == set {
-			return NewKeyedHashSet(0, set.keyOf)
-		}
+	if len(others) == 1 && others[0] == set {
+		return NewKeyedHashSet(0, set.keyOf)
 	}
 	result := set.Clone()
-	toggleKeyedSources(result, others)
+	var seen map[K]struct{}
+	for _, other := range others {
+		if seen == nil {
+			seen = make(map[K]struct{}, other.Len())
+		} else {
+			clear(seen)
+		}
+		for _, value := range other.values {
+			key := set.keyOf(value)
+			if _, duplicate := seen[key]; duplicate {
+				continue
+			}
+			seen[key] = struct{}{}
+			if _, exists := result.values[key]; exists {
+				delete(result.values, key)
+			} else {
+				result.values[key] = value
+			}
+		}
+	}
 	return result
 }
 
 // Equal returns true if the receiver and other contain the same derived keys.
 //
 // Complexity: O(N + other.Len()) on average, plus keyOf calls.
-func (set *KeyedHashSet[T, K]) Equal(other Source[T]) bool {
-	if otherSet, ok := other.(*KeyedHashSet[T, K]); ok && otherSet == set {
+func (set *KeyedHashSet[T, K]) Equal(other *KeyedHashSet[T, K]) bool {
+	if other == set {
 		return true
 	}
 	if len(set.values) > other.Len() {
 		return false
 	}
 	matched := make(map[K]struct{}, min(len(set.values), other.Len()))
-	if otherSet, ok := other.(*KeyedHashSet[T, K]); ok {
-		for _, value := range otherSet.values {
-			key := set.keyOf(value)
-			if _, exists := set.values[key]; !exists {
-				return false
-			}
-			matched[key] = struct{}{}
-		}
-		return len(matched) == len(set.values)
-	}
-	for value := range other.All() {
+	for _, value := range other.values {
 		key := set.keyOf(value)
 		if _, exists := set.values[key]; !exists {
 			return false
@@ -403,27 +283,15 @@ func (set *KeyedHashSet[T, K]) Equal(other Source[T]) bool {
 // IsSubset returns true if every receiver key is present in other.
 //
 // Complexity: O(N + other.Len()) on average, plus keyOf calls.
-func (set *KeyedHashSet[T, K]) IsSubset(other Source[T]) bool {
-	if otherSet, ok := other.(*KeyedHashSet[T, K]); ok && otherSet == set {
+func (set *KeyedHashSet[T, K]) IsSubset(other *KeyedHashSet[T, K]) bool {
+	if other == set {
 		return true
 	}
 	if len(set.values) > other.Len() {
 		return false
 	}
 	matched := make(map[K]struct{}, min(len(set.values), other.Len()))
-	if otherSet, ok := other.(*KeyedHashSet[T, K]); ok {
-		for _, value := range otherSet.values {
-			key := set.keyOf(value)
-			if _, exists := set.values[key]; exists {
-				matched[key] = struct{}{}
-				if len(matched) == len(set.values) {
-					return true
-				}
-			}
-		}
-		return len(matched) == len(set.values)
-	}
-	for value := range other.All() {
+	for _, value := range other.values {
 		key := set.keyOf(value)
 		if _, exists := set.values[key]; exists {
 			matched[key] = struct{}{}
@@ -440,28 +308,14 @@ func (set *KeyedHashSet[T, K]) IsSubset(other Source[T]) bool {
 //
 // Complexity: O(N + other.Len()) on average, plus keyOf calls.
 func (set *KeyedHashSet[T, K]) IsProperSubset(
-	other Source[T],
+	other *KeyedHashSet[T, K],
 ) bool {
 	if len(set.values) >= other.Len() {
 		return false
 	}
 	matched := make(map[K]struct{}, min(len(set.values), other.Len()))
 	hasExtra := false
-	if otherSet, ok := other.(*KeyedHashSet[T, K]); ok {
-		for _, value := range otherSet.values {
-			key := set.keyOf(value)
-			if _, exists := set.values[key]; exists {
-				matched[key] = struct{}{}
-			} else {
-				hasExtra = true
-			}
-			if hasExtra && len(matched) == len(set.values) {
-				return true
-			}
-		}
-		return hasExtra && len(matched) == len(set.values)
-	}
-	for value := range other.All() {
+	for _, value := range other.values {
 		key := set.keyOf(value)
 		if _, exists := set.values[key]; exists {
 			matched[key] = struct{}{}
@@ -479,19 +333,11 @@ func (set *KeyedHashSet[T, K]) IsProperSubset(
 // receiver.
 //
 // Complexity: O(other.Len()) on average, plus keyOf calls.
-func (set *KeyedHashSet[T, K]) IsSuperset(other Source[T]) bool {
-	if otherSet, ok := other.(*KeyedHashSet[T, K]); ok {
-		if otherSet == set {
-			return true
-		}
-		for _, value := range otherSet.values {
-			if !set.Contains(value) {
-				return false
-			}
-		}
+func (set *KeyedHashSet[T, K]) IsSuperset(other *KeyedHashSet[T, K]) bool {
+	if other == set {
 		return true
 	}
-	for value := range other.All() {
+	for _, value := range other.values {
 		if !set.Contains(value) {
 			return false
 		}
@@ -504,26 +350,13 @@ func (set *KeyedHashSet[T, K]) IsSuperset(other Source[T]) bool {
 //
 // Complexity: O(N + other.Len()) on average, plus keyOf calls.
 func (set *KeyedHashSet[T, K]) IsProperSuperset(
-	other Source[T],
+	other *KeyedHashSet[T, K],
 ) bool {
-	if otherSet, ok := other.(*KeyedHashSet[T, K]); ok && otherSet == set {
+	if other == set {
 		return false
 	}
 	matched := make(map[K]struct{}, min(len(set.values), other.Len()))
-	if otherSet, ok := other.(*KeyedHashSet[T, K]); ok {
-		for _, value := range otherSet.values {
-			key := set.keyOf(value)
-			if _, exists := set.values[key]; !exists {
-				return false
-			}
-			matched[key] = struct{}{}
-			if len(matched) == len(set.values) {
-				return false
-			}
-		}
-		return len(matched) < len(set.values)
-	}
-	for value := range other.All() {
+	for _, value := range other.values {
 		key := set.keyOf(value)
 		if _, exists := set.values[key]; !exists {
 			return false
@@ -540,20 +373,12 @@ func (set *KeyedHashSet[T, K]) IsProperSuperset(
 //
 // Complexity: O(other.Len()) on average, plus keyOf calls.
 func (set *KeyedHashSet[T, K]) IsDisjoint(
-	other Source[T],
+	other *KeyedHashSet[T, K],
 ) bool {
-	if otherSet, ok := other.(*KeyedHashSet[T, K]); ok {
-		if otherSet == set {
-			return len(set.values) == 0
-		}
-		for _, value := range otherSet.values {
-			if set.Contains(value) {
-				return false
-			}
-		}
-		return true
+	if other == set {
+		return len(set.values) == 0
 	}
-	for value := range other.All() {
+	for _, value := range other.values {
 		if set.Contains(value) {
 			return false
 		}
@@ -565,23 +390,15 @@ func (set *KeyedHashSet[T, K]) IsDisjoint(
 //
 // Complexity: O(sum of operand lengths) on average, plus keyOf calls.
 func (set *KeyedHashSet[T, K]) UnionWith(
-	others ...Source[T],
+	others ...*KeyedHashSet[T, K],
 ) (added int) {
 	for _, other := range others {
-		if otherSet, ok := other.(*KeyedHashSet[T, K]); ok {
-			if otherSet == set {
-				continue
-			}
-			for _, value := range otherSet.values {
-				if set.Add(value) > 0 {
-					added++
-				}
-			}
-		} else {
-			for value := range other.All() {
-				if set.Add(value) > 0 {
-					added++
-				}
+		if other == set {
+			continue
+		}
+		for _, value := range other.values {
+			if set.Add(value) > 0 {
+				added++
 			}
 		}
 	}
@@ -594,13 +411,13 @@ func (set *KeyedHashSet[T, K]) UnionWith(
 // Complexity: O(N * len(others) + sum of operand lengths) on average, plus keyOf
 // calls.
 func (set *KeyedHashSet[T, K]) IntersectWith(
-	others ...Source[T],
+	others ...*KeyedHashSet[T, K],
 ) (removed int) {
 	if len(set.values) == 0 || len(others) == 0 {
 		return 0
 	}
 
-	first := smallestSource(others)
+	first := smallestSet(others)
 	if others[first].Len() == 0 {
 		removed := len(set.values)
 		clear(set.values)
@@ -623,32 +440,20 @@ func (set *KeyedHashSet[T, K]) IntersectWith(
 //
 // Complexity: O(sum of operand lengths) on average, plus keyOf calls.
 func (set *KeyedHashSet[T, K]) DifferenceWith(
-	others ...Source[T],
+	others ...*KeyedHashSet[T, K],
 ) (removed int) {
 	if len(set.values) == 0 {
 		return 0
 	}
 	for _, other := range others {
-		if otherSet, ok := other.(*KeyedHashSet[T, K]); ok {
-			if otherSet == set {
-				removed += len(set.values)
-				clear(set.values)
-				return removed
-			}
-			for _, value := range otherSet.values {
-				key := set.keyOf(value)
-				if _, exists := set.values[key]; exists {
-					delete(set.values, key)
-					removed++
-				}
-			}
-			if len(set.values) == 0 {
-				return removed
-			}
-			continue
+		if other == set {
+			removed += set.Len()
+			set.Clear()
+			return removed
 		}
-		for key := range collectKeyedMatches(other, set.keyOf, set.values) {
-			if _, ok := set.values[key]; ok {
+		for _, value := range other.values {
+			key := set.keyOf(value)
+			if _, exists := set.values[key]; exists {
 				delete(set.values, key)
 				removed++
 			}
@@ -667,49 +472,35 @@ func (set *KeyedHashSet[T, K]) DifferenceWith(
 //
 // Complexity: O(sum of operand lengths) on average, plus keyOf calls.
 func (set *KeyedHashSet[T, K]) SymmetricDifferenceWith(
-	others ...Source[T],
+	others ...*KeyedHashSet[T, K],
 ) int {
 	if len(others) == 0 {
 		return 0
 	}
 	if len(others) == 1 {
-		if otherSet, ok := others[0].(*KeyedHashSet[T, K]); ok {
-			if otherSet == set {
-				changed := len(set.values)
-				clear(set.values)
-				return changed
-			}
-			if set.values == nil {
-				set.values = make(map[K]T, len(otherSet.values))
-			}
-			seen := make(map[K]struct{}, len(otherSet.values))
-			for _, value := range otherSet.values {
-				key := set.keyOf(value)
-				if _, duplicate := seen[key]; duplicate {
-					continue
-				}
-				seen[key] = struct{}{}
-				if _, exists := set.values[key]; exists {
-					delete(set.values, key)
-				} else {
-					set.values[key] = value
-				}
-			}
-			return len(seen)
+		other := others[0]
+		if other == set {
+			changed := set.Len()
+			set.Clear()
+			return changed
 		}
-
-		toggles := collectKeyedIdentities(others[0], set.keyOf)
-		if set.values == nil && len(toggles) > 0 {
-			set.values = make(map[K]T, len(toggles))
+		if set.values == nil && !other.IsEmpty() {
+			set.values = make(map[K]T, other.Len())
 		}
-		for key, value := range toggles {
+		seen := make(map[K]struct{}, other.Len())
+		for _, value := range other.values {
+			key := set.keyOf(value)
+			if _, duplicate := seen[key]; duplicate {
+				continue
+			}
+			seen[key] = struct{}{}
 			if _, exists := set.values[key]; exists {
 				delete(set.values, key)
 			} else {
 				set.values[key] = value
 			}
 		}
-		return len(toggles)
+		return len(seen)
 	}
 
 	type toggleState struct {
@@ -727,10 +518,10 @@ func (set *KeyedHashSet[T, K]) SymmetricDifferenceWith(
 			clear(seen)
 		}
 
-		toggle := func(value T) {
+		for _, value := range other.values {
 			key := set.keyOf(value)
 			if _, duplicate := seen[key]; duplicate {
-				return
+				continue
 			}
 			seen[key] = struct{}{}
 
@@ -746,16 +537,6 @@ func (set *KeyedHashSet[T, K]) SymmetricDifferenceWith(
 				state.value = value
 			}
 			states[key] = state
-		}
-
-		if otherSet, ok := other.(*KeyedHashSet[T, K]); ok {
-			for _, value := range otherSet.values {
-				toggle(value)
-			}
-		} else {
-			for value := range other.All() {
-				toggle(value)
-			}
 		}
 	}
 
@@ -784,13 +565,13 @@ func (set *KeyedHashSet[T, K]) SymmetricDifferenceWith(
 }
 
 func (set *KeyedHashSet[T, K]) intersectWith(
-	other Source[T],
+	other *KeyedHashSet[T, K],
 ) (removed int) {
-	if otherSet, ok := other.(*KeyedHashSet[T, K]); ok && otherSet == set {
+	if other == set {
 		return 0
 	}
 
-	keys := collectKeyedMatches(other, set.keyOf, set.values)
+	keys := set.matchingKeys(other)
 	for key := range set.values {
 		if _, exists := keys[key]; !exists {
 			delete(set.values, key)
@@ -798,56 +579,6 @@ func (set *KeyedHashSet[T, K]) intersectWith(
 		}
 	}
 	return removed
-}
-
-func (set *KeyedHashSet[T, K]) unionWithSource(source Source[T]) (added int) {
-	for value := range source.All() {
-		if set.Add(value) > 0 {
-			added++
-		}
-	}
-	return added
-}
-
-func toggleKeyedSources[T any, K comparable, S Source[T]](
-	set *KeyedHashSet[T, K],
-	others []S,
-) {
-	var seen map[K]struct{}
-	for _, other := range others {
-		if seen == nil {
-			seen = make(map[K]struct{}, other.Len())
-		} else {
-			clear(seen)
-		}
-		if otherSet, ok := any(other).(*KeyedHashSet[T, K]); ok {
-			for _, value := range otherSet.values {
-				key := set.keyOf(value)
-				if _, duplicate := seen[key]; duplicate {
-					continue
-				}
-				seen[key] = struct{}{}
-				if _, exists := set.values[key]; exists {
-					delete(set.values, key)
-				} else {
-					set.values[key] = value
-				}
-			}
-		} else {
-			for value := range other.All() {
-				key := set.keyOf(value)
-				if _, duplicate := seen[key]; duplicate {
-					continue
-				}
-				seen[key] = struct{}{}
-				if _, exists := set.values[key]; exists {
-					delete(set.values, key)
-				} else {
-					set.values[key] = value
-				}
-			}
-		}
-	}
 }
 
 // All returns a lazy iterator over the representative values in unspecified
@@ -896,210 +627,14 @@ func (set *KeyedHashSet[T, K]) MarshalJSON() ([]byte, error) {
 	return collection.Marshal(set)
 }
 
-func collectKeyedIdentities[T any, K comparable](
-	source Source[T],
-	keyOf func(T) K,
-) map[K]T {
-	identities := make(map[K]T, source.Len())
-	for value := range source.All() {
-		key := keyOf(value)
-		if _, exists := identities[key]; !exists {
-			identities[key] = value
-		}
-	}
-	return identities
-}
-
-func collectKeyedKeys[T any, K comparable](
-	source Source[T],
-	keyOf func(T) K,
-) map[K]struct{} {
-	keys := make(map[K]struct{}, source.Len())
-	if sourceSet, ok := source.(*KeyedHashSet[T, K]); ok {
-		for _, value := range sourceSet.values {
-			keys[keyOf(value)] = struct{}{}
-		}
-	} else {
-		for value := range source.All() {
-			keys[keyOf(value)] = struct{}{}
-		}
-	}
-	return keys
-}
-
-func collectKeyedMatches[T any, K comparable, V any](
-	source Source[T],
-	keyOf func(T) K,
-	membership map[K]V,
-) map[K]struct{} {
-	matches := make(map[K]struct{}, min(source.Len(), len(membership)))
-	if sourceSet, ok := source.(*KeyedHashSet[T, K]); ok {
-		for _, value := range sourceSet.values {
-			key := keyOf(value)
-			if _, exists := membership[key]; exists {
-				matches[key] = struct{}{}
-			}
-		}
-	} else {
-		for value := range source.All() {
-			key := keyOf(value)
-			if _, exists := membership[key]; exists {
-				matches[key] = struct{}{}
-			}
+// matchingKeys projects the operand through the receiver's identity function.
+func (set *KeyedHashSet[T, K]) matchingKeys(other *KeyedHashSet[T, K]) map[K]struct{} {
+	matches := make(map[K]struct{}, min(set.Len(), other.Len()))
+	for _, value := range other.values {
+		key := set.keyOf(value)
+		if _, exists := set.values[key]; exists {
+			matches[key] = struct{}{}
 		}
 	}
 	return matches
-}
-
-// CollectKeyedKeys collects the distinct keys derived from values yielded by
-// source.
-func CollectKeyedKeys[T any, K comparable](
-	source Source[T],
-	keyOf func(T) K,
-) map[K]struct{} {
-	if sourceSet, ok := source.(*KeyedHashSet[T, K]); ok {
-		keys := make(map[K]struct{}, len(sourceSet.values))
-		for _, value := range sourceSet.values {
-			keys[keyOf(value)] = struct{}{}
-		}
-		return keys
-	}
-	keys := make(map[K]struct{}, source.Len())
-	for value := range source.All() {
-		keys[keyOf(value)] = struct{}{}
-	}
-	return keys
-}
-
-// CollectKeyedMembership collects distinct derived keys as unseen membership
-// entries.
-func CollectKeyedMembership[T any, K comparable](
-	source Source[T],
-	keyOf func(T) K,
-) map[K]bool {
-	if sourceSet, ok := source.(*KeyedHashSet[T, K]); ok {
-		membership := make(map[K]bool, len(sourceSet.values))
-		for _, value := range sourceSet.values {
-			membership[keyOf(value)] = false
-		}
-		return membership
-	}
-	membership := make(map[K]bool, source.Len())
-	for value := range source.All() {
-		membership[keyOf(value)] = false
-	}
-	return membership
-}
-
-// MatchKeyedMembership marks derived membership keys yielded by source and
-// reports whether every yielded key belongs to membership.
-func MatchKeyedMembership[T any, K comparable](
-	membership map[K]bool,
-	source Source[T],
-	keyOf func(T) K,
-) (matched int, contained bool) {
-	if sourceSet, ok := source.(*KeyedHashSet[T, K]); ok {
-		for _, value := range sourceSet.values {
-			key := keyOf(value)
-			seen, exists := membership[key]
-			if !exists {
-				return 0, false
-			}
-			if !seen {
-				membership[key] = true
-				matched++
-			}
-		}
-		return matched, true
-	}
-	for value := range source.All() {
-		key := keyOf(value)
-		seen, exists := membership[key]
-		if !exists {
-			return 0, false
-		}
-		if !seen {
-			membership[key] = true
-			matched++
-		}
-	}
-	return matched, true
-}
-
-// MatchKeyedSubset reports whether source yields every derived membership key
-// at least once and marks keys as they are matched.
-func MatchKeyedSubset[T any, K comparable](
-	membership map[K]bool,
-	source Source[T],
-	keyOf func(T) K,
-) bool {
-	if len(membership) == 0 {
-		return true
-	}
-	matched := 0
-	if sourceSet, ok := source.(*KeyedHashSet[T, K]); ok {
-		for _, value := range sourceSet.values {
-			key := keyOf(value)
-			seen, exists := membership[key]
-			if exists && !seen {
-				membership[key] = true
-				matched++
-				if matched == len(membership) {
-					return true
-				}
-			}
-		}
-		return false
-	}
-	for value := range source.All() {
-		key := keyOf(value)
-		seen, exists := membership[key]
-		if exists && !seen {
-			membership[key] = true
-			matched++
-			if matched == len(membership) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// MatchKeyedContainedMembership marks derived membership keys yielded by source
-// and reports whether source also yields a key outside membership.
-func MatchKeyedContainedMembership[T any, K comparable](
-	membership map[K]bool,
-	source Source[T],
-	keyOf func(T) K,
-) (matched int, hasExtra bool) {
-	if sourceSet, ok := source.(*KeyedHashSet[T, K]); ok {
-		for _, value := range sourceSet.values {
-			key := keyOf(value)
-			seen, exists := membership[key]
-			if !exists {
-				hasExtra = true
-			} else if !seen {
-				membership[key] = true
-				matched++
-			}
-			if matched == len(membership) && hasExtra {
-				return matched, true
-			}
-		}
-		return matched, hasExtra
-	}
-	for value := range source.All() {
-		key := keyOf(value)
-		seen, exists := membership[key]
-		if !exists {
-			hasExtra = true
-		} else if !seen {
-			membership[key] = true
-			matched++
-		}
-		if matched == len(membership) && hasExtra {
-			return matched, true
-		}
-	}
-	return matched, hasExtra
 }

@@ -42,31 +42,21 @@
 // HashSet and KeyedHashSet implement [Algebra]. Clone, Union, Intersection,
 // Difference, and SymmetricDifference return independent sets without modifying
 // their receivers. Calling a receiver operation without additional operands
-// returns a clone. Set algebra accepts arbitrary [Source] values, which require
-// only sized iteration and need not implement the full
-// [gollections.Collection] contract.
-// [SourceFromSlice] returns a [SliceSource] that wraps a slice as an operand
-// without copying it.
+// returns a clone. Algebra methods accept operands of the same concrete type
+// as the receiver, passed as pointers. Initialized set structs must not be
+// copied. Use [HashSetFromSource] or [KeyedHashSetFromSource] to turn a sized
+// collection into a set before applying algebra.
+// [SourceFromSlice] wraps a slice without copying it, and [HashSetFrom] or
+// [KeyedHashSetFrom] can build a set directly from a slice.
 //
-// Concrete sets in this package satisfy [gollections.Collection] through
-// pointer methods. Pass *HashSet or *KeyedHashSet operands, as returned by their
-// constructors; the corresponding struct values do not implement the operand
-// interface, and initialized set structs must not be copied. Concrete pointer
-// operands also let the implementations traverse map storage directly instead
-// of allocating iterator adapters. Operations that normalize derived
-// identities may still allocate a compact membership map because the receiver's
-// key function must be reapplied.
-//
-// Every source is interpreted under the receiver's identity policy. Duplicate
-// identities within an arbitrary collection are therefore treated as one
-// membership. For
-// KeyedHashSet, Union preserves the first representative encountered;
-// Intersection and Difference preserve representatives from the receiver.
-// SymmetricDifference uses
-// the representative from the last source that toggles an identity into the
-// result. When that source has unspecified iteration order and multiple values
-// collapse to the same selected identity, the chosen representative is
-// unspecified.
+// For keyed sets, an operand's values are projected through the receiver's
+// identity function, even when the other set has a different function.
+// Values that project to the same key count as one membership. Union preserves
+// the first representative encountered. Intersection and Difference preserve
+// representatives from the receiver. SymmetricDifference uses the
+// representative from the last operand that toggles an identity into the
+// result. When multiple values in that operand project to the same key, the
+// chosen representative is unspecified.
 //
 // [InPlaceAlgebra] provides UnionWith, IntersectWith, DifferenceWith, and
 // SymmetricDifferenceWith when reusing an existing set is preferable to

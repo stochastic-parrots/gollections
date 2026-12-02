@@ -2,7 +2,6 @@ package set_test
 
 import (
 	"encoding/json"
-	"iter"
 	"slices"
 	"testing"
 
@@ -10,16 +9,6 @@ import (
 	"github.com/stochastic-parrots/gollections/set"
 	"github.com/stretchr/testify/assert"
 )
-
-type hashValueSource[T any] []T
-
-func (values hashValueSource[T]) All() iter.Seq[T] {
-	return slices.Values(values)
-}
-
-func (values hashValueSource[T]) Len() int {
-	return len(values)
-}
 
 func TestNewHashSet(t *testing.T) {
 	assertSetBehavior(t, set.NewHashSet[int](2))
@@ -41,13 +30,13 @@ func TestHashSetFromSeq(t *testing.T) {
 
 func TestHashSet_Union(t *testing.T) {
 	left := set.HashSetFrom([]int{1, 1, 2})
-	result := left.Union(hashValueSource[int]{2, 3})
+	result := left.Union(set.HashSetFrom([]int{2, 3}))
 
 	assert.ElementsMatch(t, []int{1, 2, 3}, slices.Collect(result.All()))
 	assert.ElementsMatch(t, []int{1, 2}, slices.Collect(left.All()))
 }
 
-func TestHashSet_UnionCollectionSource(t *testing.T) {
+func TestHashSetFromSource(t *testing.T) {
 	values := list.ArrayFrom([]int{2, 3, 3})
 	for name, source := range map[string]set.Source[int]{
 		"Collection": values,
@@ -55,7 +44,7 @@ func TestHashSet_UnionCollectionSource(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			left := set.HashSetFrom([]int{1, 2})
-			result := left.Union(source)
+			result := left.Union(set.HashSetFromSource(source))
 
 			assert.Equal(t, 3, source.Len())
 			assert.ElementsMatch(t, []int{1, 2, 3}, slices.Collect(result.All()))
@@ -68,8 +57,8 @@ func TestHashSet_UnionCollectionSource(t *testing.T) {
 func TestHashSet_Intersection(t *testing.T) {
 	left := set.HashSetFrom([]int{1, 2, 2, 3})
 	result := left.Intersection(
-		hashValueSource[int]{2, 3, 4},
-		hashValueSource[int]{3, 3},
+		set.HashSetFrom([]int{2, 3, 4}),
+		set.HashSetFrom([]int{3, 3}),
 	)
 
 	assert.Equal(t, []int{3}, slices.Collect(result.All()))
@@ -78,8 +67,8 @@ func TestHashSet_Intersection(t *testing.T) {
 func TestHashSet_Difference(t *testing.T) {
 	left := set.HashSetFrom([]int{1, 2, 2, 3})
 	result := left.Difference(
-		hashValueSource[int]{2},
-		hashValueSource[int]{4},
+		set.HashSetFrom([]int{2}),
+		set.HashSetFrom([]int{4}),
 	)
 
 	assert.ElementsMatch(t, []int{1, 3}, slices.Collect(result.All()))
@@ -88,8 +77,8 @@ func TestHashSet_Difference(t *testing.T) {
 func TestHashSet_SymmetricDifference(t *testing.T) {
 	left := set.HashSetFrom([]int{1, 1, 2})
 	result := left.SymmetricDifference(
-		hashValueSource[int]{2, 3},
-		hashValueSource[int]{3, 4},
+		set.HashSetFrom([]int{2, 3}),
+		set.HashSetFrom([]int{3, 4}),
 	)
 
 	assert.ElementsMatch(t, []int{1, 4}, slices.Collect(result.All()))

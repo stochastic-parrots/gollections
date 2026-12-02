@@ -100,6 +100,21 @@ func TestRelationsBy_ReadonlyOperands(t *testing.T) {
 	})), byID))
 }
 
+func TestRelations_HashSetOperands(t *testing.T) {
+	left := set.HashSetFrom([]int{1, 2})
+	same := set.HashSetFrom([]int{2, 1})
+	superset := set.HashSetFrom([]int{1, 2, 3})
+	disjoint := set.HashSetFrom([]int{4})
+
+	assert.True(t, set.Equal(left, same))
+	assert.False(t, set.Equal(left, set.HashSetFrom([]int{1, 3})))
+	assert.True(t, set.IsProperSubset(left, superset))
+	assert.False(t, set.IsProperSubset(left, set.HashSetFrom([]int{1, 3, 4})))
+	assert.True(t, set.IsDisjoint(left))
+	assert.True(t, set.IsDisjoint(left, disjoint))
+	assert.False(t, set.IsDisjoint(left, superset))
+}
+
 func TestRelations_ReadonlyOperands(t *testing.T) {
 	left := set.HashSetFrom([]int{1, 2})
 	right := set.HashSetFrom([]int{2, 1})
@@ -137,6 +152,19 @@ func TestRelations_ReadonlyOperands(t *testing.T) {
 	assert.True(t, set.IsDisjoint(readonlyHashSet(1), readonlyHashSet(2, 3)))
 	assert.True(t, set.IsDisjoint(readonlyHashSet(1), readonlyHashSet(2), readonlyHashSet(3)))
 	assert.False(t, set.IsDisjoint(readonlyHashSet(1), readonlyHashSet(2), readonlyHashSet(2, 3)))
+}
+
+func TestIsDisjointBy_DuplicateKeysInLaterOperand(t *testing.T) {
+	byName := func(value member) string { return value.Name }
+	left := set.KeyedHashSetFrom(byName, []member{{ID: 1, Name: "one"}})
+	right := set.KeyedHashSetFrom(byName, []member{
+		{ID: 2, Name: "two"},
+		{ID: 2, Name: "two again"},
+	})
+	other := set.KeyedHashSetFrom(byName, []member{{ID: 2, Name: "another two"}})
+
+	assert.True(t, set.IsDisjointBy(memberID, left, right))
+	assert.False(t, set.IsDisjointBy(memberID, left, right, other))
 }
 
 func TestEqualBy_NilIdentityFunction(t *testing.T) {

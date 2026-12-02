@@ -14,9 +14,9 @@ import (
 type HashSet[T comparable] = set.HashSet[T]
 
 var (
-	_ Set[int]                    = &set.HashSet[int]{}
-	_ Algebra[int, *HashSet[int]] = &set.HashSet[int]{}
-	_ InPlaceAlgebra[int]         = &set.HashSet[int]{}
+	_ Set[int]                           = &set.HashSet[int]{}
+	_ Algebra[int, *HashSet[int]]        = &set.HashSet[int]{}
+	_ InPlaceAlgebra[int, *HashSet[int]] = &set.HashSet[int]{}
 )
 
 // NewHashSet creates an empty hash set. Choose it when Go equality defines
@@ -85,3 +85,31 @@ func HashSetFrom[T comparable](data []T) *HashSet[T] { return set.NewHashSetFrom
 //
 // Complexity: O(N) on average, where N is the number of values yielded by seq.
 func HashSetFromSeq[T comparable](seq iter.Seq[T]) *HashSet[T] { return set.NewHashSetFromSeq(seq) }
+
+// HashSetFromSource uses source.Len() as the initial capacity and
+// consumes source.All() once into independent map storage.
+//
+// N is the current number of values (Len()). C is the number of allocated
+// map slots, which can exceed N after preallocation or removals.
+//
+// Performance Summary (Time Complexity):
+//
+//	Operation          Time Complexity
+//	----------------   ---------------
+//	IsEmpty()          O(1)
+//	Len()              O(1)
+//	All()              O(C)
+//	Enumerate()        O(C)
+//	Contains(x)        O(1) on average
+//	Add(xs... T)       O(len(xs)) on average
+//	Remove(xs... T)    O(len(xs)) on average
+//	Clear()            O(C)
+//
+// Complexity: O(N) on average, where N is source.Len().
+func HashSetFromSource[T comparable](source Source[T]) *HashSet[T] {
+	result := NewHashSet[T](source.Len())
+	for value := range source.All() {
+		result.Add(value)
+	}
+	return result
+}

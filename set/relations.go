@@ -1,11 +1,5 @@
 package set
 
-import (
-	"maps"
-
-	"github.com/stochastic-parrots/gollections/internal/set"
-)
-
 // Equal reports whether first and every additional set contain the same
 // values.
 //
@@ -25,14 +19,11 @@ func equal[T comparable](left, right Readonly[T]) bool {
 		return false
 	}
 	if leftSet, ok := left.(*HashSet[T]); ok {
-		return leftSet.Equal(right)
+		if rightSet, ok := right.(*HashSet[T]); ok {
+			return leftSet.Equal(rightSet)
+		}
 	}
-	if rightSet, ok := right.(*HashSet[T]); ok {
-		return rightSet.Equal(left)
-	}
-	membership := set.CollectHashMembership(left)
-	matched, contained := set.MatchHashMembership(membership, right)
-	return contained && matched == len(membership)
+	return equalIdentities(left, right, identity[T])
 }
 
 // IsSubset reports whether every value in subset is present in superset.
@@ -40,41 +31,16 @@ func equal[T comparable](left, right Readonly[T]) bool {
 // Complexity: O(N + M) on average, where N = subset.Len() and M =
 // superset.Len().
 func IsSubset[T comparable](subset, superset Readonly[T]) bool {
-	if subset.Len() > superset.Len() {
-		return false
-	}
-	if subsetSet, ok := subset.(*HashSet[T]); ok {
-		return subsetSet.IsSubset(superset)
-	}
-	if supersetSet, ok := superset.(*HashSet[T]); ok {
-		for value := range subset.All() {
-			if !supersetSet.Contains(value) {
-				return false
-			}
-		}
-		return true
-	}
-	return set.MatchHashSubset(
-		set.CollectHashMembership(subset),
-		superset,
-	)
+	return isHashSubset(subset, superset, false)
 }
 
 // IsProperSubset reports whether subset is contained in superset and the two
-// sources are not equal.
+// sets are not equal.
 //
 // Complexity: O(N + M) on average, where N = subset.Len() and M =
 // superset.Len().
 func IsProperSubset[T comparable](subset, superset Readonly[T]) bool {
-	if subset.Len() >= superset.Len() {
-		return false
-	}
-	if subsetSet, ok := subset.(*HashSet[T]); ok {
-		return subsetSet.IsProperSubset(superset)
-	}
-	membership := set.CollectHashMembership(subset)
-	matched, hasExtra := set.MatchHashContainedMembership(membership, superset)
-	return matched == len(membership) && hasExtra
+	return isHashSubset(subset, superset, true)
 }
 
 // IsSuperset reports whether every value in subset is present in superset.
@@ -82,33 +48,16 @@ func IsProperSubset[T comparable](subset, superset Readonly[T]) bool {
 // Complexity: O(N + M) on average, where N = subset.Len() and M =
 // superset.Len().
 func IsSuperset[T comparable](superset, subset Readonly[T]) bool {
-	if subset.Len() > superset.Len() {
-		return false
-	}
-	if supersetSet, ok := superset.(*HashSet[T]); ok {
-		return supersetSet.IsSuperset(subset)
-	}
-	return set.MatchHashSubset(
-		set.CollectHashMembership(subset),
-		superset,
-	)
+	return isHashSubset(subset, superset, false)
 }
 
 // IsProperSuperset reports whether superset contains subset and the two
-// sources are not equal.
+// sets are not equal.
 //
 // Complexity: O(N + M) on average, where N = superset.Len() and M =
 // subset.Len().
 func IsProperSuperset[T comparable](superset, subset Readonly[T]) bool {
-	if subset.Len() >= superset.Len() {
-		return false
-	}
-	if supersetSet, ok := superset.(*HashSet[T]); ok {
-		return supersetSet.IsProperSuperset(subset)
-	}
-	membership := set.CollectHashMembership(subset)
-	matched, hasExtra := set.MatchHashContainedMembership(membership, superset)
-	return matched == len(membership) && hasExtra
+	return isHashSubset(subset, superset, true)
 }
 
 // IsDisjoint reports whether first and every additional set are pairwise
@@ -116,24 +65,14 @@ func IsProperSuperset[T comparable](superset, subset Readonly[T]) bool {
 //
 // Complexity: O(M) on average, where M is the sum of all operand lengths.
 func IsDisjoint[T comparable](first Readonly[T], others ...Readonly[T]) bool {
-	values := set.CollectHashKeys(first)
-	for _, other := range others {
-		if !addHashValues(values, other) {
-			return false
+	if len(others) == 1 {
+		if left, ok := first.(*HashSet[T]); ok {
+			if right, ok := others[0].(*HashSet[T]); ok {
+				return left.IsDisjoint(right)
+			}
 		}
 	}
-	return true
-}
-
-func addHashValues[T comparable](known map[T]struct{}, source Readonly[T]) bool {
-	current := set.CollectHashKeys(source)
-	for value := range current {
-		if _, exists := known[value]; exists {
-			return false
-		}
-	}
-	maps.Copy(known, current)
-	return true
+	return isDisjointBy(identity[T], first, others)
 }
 
 // EqualBy reports whether first and every additional set contain the same
@@ -146,22 +85,13 @@ func EqualBy[T any, K comparable](
 	first Readonly[T],
 	others ...Readonly[T],
 ) bool {
-	requireKeyOf(keyOf)
+	checkKeyOf(keyOf)
 	for _, other := range others {
-		if !equalBy(first, other, keyOf) {
+		if !equalIdentities(first, other, keyOf) {
 			return false
 		}
 	}
 	return true
-}
-
-func equalBy[T any, K comparable](left, right Readonly[T], keyOf func(T) K) bool {
-	if left.Len() > right.Len() {
-		left, right = right, left
-	}
-	membership := set.CollectKeyedMembership(left, keyOf)
-	matched, contained := set.MatchKeyedMembership(membership, right, keyOf)
-	return contained && matched == len(membership)
 }
 
 // IsSubsetBy reports whether every identity derived from subset is present in
@@ -170,17 +100,8 @@ func equalBy[T any, K comparable](left, right Readonly[T], keyOf func(T) K) bool
 // Complexity: O(N + M) on average, where N = subset.Len() and M =
 // superset.Len().
 func IsSubsetBy[T any, K comparable](subset, superset Readonly[T], keyOf func(T) K) bool {
-	requireKeyOf(keyOf)
-	if subset.Len() <= superset.Len() {
-		return set.MatchKeyedSubset(set.CollectKeyedMembership(subset, keyOf), superset, keyOf)
-	}
-	keys := set.CollectKeyedKeys(superset, keyOf)
-	for value := range subset.All() {
-		if _, exists := keys[keyOf(value)]; !exists {
-			return false
-		}
-	}
-	return true
+	checkKeyOf(keyOf)
+	return isSubsetBy(subset, superset, keyOf, false)
 }
 
 // IsProperSubsetBy reports whether subset is contained in superset and their
@@ -189,15 +110,8 @@ func IsSubsetBy[T any, K comparable](subset, superset Readonly[T], keyOf func(T)
 // Complexity: O(N + M) on average, where N = subset.Len() and M =
 // superset.Len().
 func IsProperSubsetBy[T any, K comparable](subset, superset Readonly[T], keyOf func(T) K) bool {
-	requireKeyOf(keyOf)
-	if subset.Len() <= superset.Len() {
-		membership := set.CollectKeyedMembership(subset, keyOf)
-		matched, hasExtra := set.MatchKeyedContainedMembership(membership, superset, keyOf)
-		return matched == len(membership) && hasExtra
-	}
-	membership := set.CollectKeyedMembership(superset, keyOf)
-	matched, contained := set.MatchKeyedMembership(membership, subset, keyOf)
-	return contained && matched < len(membership)
+	checkKeyOf(keyOf)
+	return isSubsetBy(subset, superset, keyOf, true)
 }
 
 // IsSupersetBy reports whether every identity derived from subset is present
@@ -227,33 +141,138 @@ func IsDisjointBy[T any, K comparable](
 	first Readonly[T],
 	others ...Readonly[T],
 ) bool {
-	requireKeyOf(keyOf)
-	keys := set.CollectKeyedKeys(first, keyOf)
-	for _, other := range others {
-		if !addKeyedIdentities(keys, other, keyOf) {
-			return false
+	checkKeyOf(keyOf)
+	return isDisjointBy(keyOf, first, others)
+}
+
+func equalIdentities[T any, K comparable](left, right Readonly[T], keyOf func(T) K) bool {
+	if left.Len() > right.Len() {
+		left, right = right, left
+	}
+	membership := collectMembership(left, keyOf)
+	matched, contained := countContainedKeys(membership, right, keyOf)
+	return contained && matched == len(membership)
+}
+
+func isHashSubset[T comparable](subset, superset Readonly[T], proper bool) bool {
+	if subset.Len() > superset.Len() || proper && subset.Len() == superset.Len() {
+		return false
+	}
+	if supersetSet, ok := superset.(*HashSet[T]); ok {
+		if subsetSet, ok := subset.(*HashSet[T]); ok {
+			return subsetSet.IsSubset(supersetSet)
+		}
+		for value := range subset.All() {
+			if !supersetSet.Contains(value) {
+				return false
+			}
+		}
+		return true
+	}
+	return isSubsetBy(subset, superset, identity[T], proper)
+}
+
+func isSubsetBy[T any, K comparable](subset, superset Readonly[T], keyOf func(T) K, proper bool) bool {
+	// Index the shorter operand. Len is only an upper bound on its number
+	// of distinct keys under keyOf.
+	if subset.Len() > superset.Len() {
+		membership := collectMembership(superset, keyOf)
+		if proper {
+			matched, contained := countContainedKeys(membership, subset, keyOf)
+			return contained && matched < len(membership)
+		}
+		for value := range subset.All() {
+			if _, exists := membership[keyOf(value)]; !exists {
+				return false
+			}
+		}
+		return true
+	}
+
+	membership := collectMembership(subset, keyOf)
+	remaining := len(membership)
+	if remaining == 0 && !proper {
+		return true
+	}
+	hasExtra := false
+	for value := range superset.All() {
+		key := keyOf(value)
+		seen, exists := membership[key]
+		if !exists {
+			hasExtra = true
+		} else if !seen {
+			membership[key] = true
+			remaining--
+		}
+		if remaining == 0 && (!proper || hasExtra) {
+			return true
+		}
+	}
+	return false
+}
+
+func collectMembership[T any, K comparable](values Readonly[T], keyOf func(T) K) map[K]bool {
+	membership := make(map[K]bool, values.Len())
+	for value := range values.All() {
+		membership[keyOf(value)] = false
+	}
+	return membership
+}
+
+// countContainedKeys counts distinct matches and stops at the first missing key.
+func countContainedKeys[T any, K comparable](membership map[K]bool, values Readonly[T], keyOf func(T) K) (int, bool) {
+	matched := 0
+	for value := range values.All() {
+		key := keyOf(value)
+		seen, exists := membership[key]
+		if !exists {
+			return 0, false
+		}
+		if !seen {
+			membership[key] = true
+			matched++
+		}
+	}
+	return matched, true
+}
+
+func isDisjointBy[T any, K comparable](keyOf func(T) K, first Readonly[T], others []Readonly[T]) bool {
+	if len(others) == 0 {
+		return true
+	}
+	if len(others) == 1 {
+		left, right := first, others[0]
+		if left.Len() > right.Len() {
+			left, right = right, left
+		}
+		keys := collectMembership(left, keyOf)
+		for value := range right.All() {
+			if _, exists := keys[keyOf(value)]; exists {
+				return false
+			}
+		}
+		return true
+	}
+
+	// A repeated key within one operand is harmless, even if keyOf merges
+	// several of its values.
+	owners := make(map[K]int, first.Len())
+	for value := range first.All() {
+		owners[keyOf(value)] = 0
+	}
+	for idx, other := range others {
+		owner := idx + 1
+		for value := range other.All() {
+			key := keyOf(value)
+			if previous, exists := owners[key]; exists && previous != owner {
+				return false
+			}
+			owners[key] = owner
 		}
 	}
 	return true
 }
 
-func addKeyedIdentities[T any, K comparable](
-	known map[K]struct{},
-	source Readonly[T],
-	keyOf func(T) K,
-) bool {
-	current := set.CollectKeyedKeys(source, keyOf)
-	for key := range current {
-		if _, exists := known[key]; exists {
-			return false
-		}
-	}
-	maps.Copy(known, current)
-	return true
-}
-
-func requireKeyOf[T any, K comparable](keyOf func(T) K) {
-	if keyOf == nil {
-		panic("set: nil identity function")
-	}
+func identity[T any](value T) T {
+	return value
 }

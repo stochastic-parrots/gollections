@@ -12,9 +12,9 @@ import (
 type KeyedHashSet[T any, K comparable] = set.KeyedHashSet[T, K]
 
 var (
-	_ Set[any]                              = &set.KeyedHashSet[any, int]{}
-	_ Algebra[any, *KeyedHashSet[any, int]] = &set.KeyedHashSet[any, int]{}
-	_ InPlaceAlgebra[any]                   = &set.KeyedHashSet[any, int]{}
+	_ Set[any]                                     = &set.KeyedHashSet[any, int]{}
+	_ Algebra[any, *KeyedHashSet[any, int]]        = &set.KeyedHashSet[any, int]{}
+	_ InPlaceAlgebra[any, *KeyedHashSet[any, int]] = &set.KeyedHashSet[any, int]{}
 )
 
 func checkKeyOf[T any, K comparable](keyOf func(T) K) {
@@ -99,6 +99,37 @@ func KeyedHashSetFrom[T any, K comparable](keyOf func(T) K, data []T) *KeyedHash
 func KeyedHashSetFromSeq[T any, K comparable](keyOf func(T) K, seq iter.Seq[T]) *KeyedHashSet[T, K] {
 	checkKeyOf(keyOf)
 	return set.NewKeyedHashSetFromSeq(seq, keyOf)
+}
+
+// KeyedHashSetFromSource uses source.Len() as the initial capacity and
+// consumes source.All() once into independent map storage.
+// The first value for each derived key is preserved.
+// keyOf must be non-nil and stable.
+//
+// N is the current number of values (Len()). C is the number of allocated
+// map slots, which can exceed N after preallocation or removals.
+//
+// Performance Summary (Time Complexity):
+//
+//	Operation          Time Complexity
+//	----------------   ---------------
+//	IsEmpty()          O(1)
+//	Len()              O(1)
+//	All()              O(C)
+//	Enumerate()        O(C)
+//	Contains(x)        O(1) on average + keyOf
+//	Add(xs... T)       O(len(xs)) on average + len(xs) keyOf calls
+//	Remove(xs... T)    O(len(xs)) on average + len(xs) keyOf calls
+//	Clear()            O(C)
+//
+// Complexity: O(N) on average plus N keyOf calls, where N is source.Len().
+func KeyedHashSetFromSource[T any, K comparable](keyOf func(T) K, source Source[T]) *KeyedHashSet[T, K] {
+	checkKeyOf(keyOf)
+	result := set.NewKeyedHashSet(source.Len(), keyOf)
+	for value := range source.All() {
+		result.Add(value)
+	}
+	return result
 }
 
 // KeyedHashSetFromMap uses values as the set's backing map without copying.

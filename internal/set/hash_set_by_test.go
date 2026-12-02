@@ -2,7 +2,6 @@ package set
 
 import (
 	"encoding/json"
-	"iter"
 	"slices"
 	"testing"
 
@@ -259,254 +258,6 @@ func TestKeyedHashSet_MarshalJSON(t *testing.T) {
 	})
 }
 
-type keyedSource[T any] []T
-
-func (values keyedSource[T]) Len() int {
-	return len(values)
-}
-
-func (values keyedSource[T]) All() iter.Seq[T] {
-	return slices.Values(values)
-}
-
-func recordNameLen(value record) int {
-	return len(value.Name)
-}
-
-func TestCollectKeyedKeys(t *testing.T) {
-	differentIdentity := NewKeyedHashSetFromSlice([]record{
-		{ID: 1, Name: "a"},
-		{ID: 1, Name: "bb"},
-		{ID: 2, Name: "ccc"},
-	}, recordNameLen)
-
-	assert.Equal(t, map[int]struct{}{
-		1: {},
-		2: {},
-	}, CollectKeyedKeys(
-		keyedSource[record]{{ID: 1}, {ID: 1}, {ID: 2}},
-		recordID,
-	))
-	assert.Equal(t, map[int]struct{}{
-		1: {},
-		2: {},
-	}, CollectKeyedKeys(
-		NewKeyedHashSetFromSlice([]record{{ID: 1}, {ID: 2}}, recordID),
-		recordID,
-	))
-	assert.Equal(t, map[int]struct{}{
-		1: {},
-		2: {},
-	}, CollectKeyedKeys(differentIdentity, recordID))
-}
-
-func TestCollectKeyedMembership(t *testing.T) {
-	differentIdentity := NewKeyedHashSetFromSlice([]record{
-		{ID: 1, Name: "a"},
-		{ID: 1, Name: "bb"},
-		{ID: 2, Name: "ccc"},
-	}, recordNameLen)
-
-	assert.Equal(t, map[int]bool{
-		1: false,
-		2: false,
-	}, CollectKeyedMembership(
-		keyedSource[record]{{ID: 1}, {ID: 1}, {ID: 2}},
-		recordID,
-	))
-	assert.Equal(t, map[int]bool{
-		1: false,
-		2: false,
-	}, CollectKeyedMembership(
-		NewKeyedHashSetFromSlice([]record{{ID: 1}, {ID: 2}}, recordID),
-		recordID,
-	))
-	assert.Equal(t, map[int]bool{
-		1: false,
-		2: false,
-	}, CollectKeyedMembership(differentIdentity, recordID))
-}
-
-func TestMatchKeyedMembership(t *testing.T) {
-	membership := map[int]bool{1: false, 2: false}
-
-	matched, contained := MatchKeyedMembership(
-		membership,
-		keyedSource[record]{{ID: 2}, {ID: 2}, {ID: 1}},
-		recordID,
-	)
-
-	assert.Equal(t, 2, matched)
-	assert.True(t, contained)
-	assert.Equal(t, map[int]bool{1: true, 2: true}, membership)
-
-	matched, contained = MatchKeyedMembership(
-		map[int]bool{1: false},
-		keyedSource[record]{{ID: 1}, {ID: 2}},
-		recordID,
-	)
-	assert.Zero(t, matched)
-	assert.False(t, contained)
-
-	matched, contained = MatchKeyedMembership(
-		map[int]bool{1: false, 2: false},
-		NewKeyedHashSetFromSlice([]record{{ID: 2}, {ID: 1}}, recordID),
-		recordID,
-	)
-	assert.Equal(t, 2, matched)
-	assert.True(t, contained)
-	matched, contained = MatchKeyedMembership(
-		map[int]bool{1: false},
-		NewKeyedHashSetFromSlice([]record{{ID: 1}, {ID: 2}}, recordID),
-		recordID,
-	)
-	assert.Zero(t, matched)
-	assert.False(t, contained)
-}
-
-func TestMatchKeyedSubset(t *testing.T) {
-	assert.True(t, MatchKeyedSubset(
-		map[int]bool{},
-		keyedSource[record]{{ID: 1}},
-		recordID,
-	))
-	assert.True(t, MatchKeyedSubset(
-		map[int]bool{1: false, 2: false},
-		keyedSource[record]{{ID: 2}, {ID: 2}, {ID: 3}, {ID: 1}},
-		recordID,
-	))
-	assert.False(t, MatchKeyedSubset(
-		map[int]bool{1: false, 2: false},
-		keyedSource[record]{{ID: 1}, {ID: 3}},
-		recordID,
-	))
-	assert.True(t, MatchKeyedSubset(
-		map[int]bool{1: false, 2: false},
-		NewKeyedHashSetFromSlice(
-			[]record{{ID: 2}, {ID: 3}, {ID: 1}},
-			recordID,
-		),
-		recordID,
-	))
-	assert.False(t, MatchKeyedSubset(
-		map[int]bool{1: false, 2: false},
-		NewKeyedHashSetFromSlice([]record{{ID: 1}, {ID: 3}}, recordID),
-		recordID,
-	))
-}
-
-func TestMatchKeyedContainedMembership(t *testing.T) {
-	membership := map[int]bool{1: false, 2: false}
-
-	matched, hasExtra := MatchKeyedContainedMembership(
-		membership,
-		keyedSource[record]{{ID: 1}, {ID: 3}, {ID: 2}, {ID: 4}},
-		recordID,
-	)
-
-	assert.Equal(t, 2, matched)
-	assert.True(t, hasExtra)
-	assert.Equal(t, map[int]bool{1: true, 2: true}, membership)
-
-	matched, hasExtra = MatchKeyedContainedMembership(
-		map[int]bool{1: false, 2: false},
-		keyedSource[record]{{ID: 1}},
-		recordID,
-	)
-	assert.Equal(t, 1, matched)
-	assert.False(t, hasExtra)
-
-	matched, hasExtra = MatchKeyedContainedMembership(
-		map[int]bool{1: false, 2: false},
-		NewKeyedHashSetFromSlice(
-			[]record{{ID: 1}, {ID: 3}, {ID: 2}},
-			recordID,
-		),
-		recordID,
-	)
-	assert.Equal(t, 2, matched)
-	assert.True(t, hasExtra)
-	matched, hasExtra = MatchKeyedContainedMembership(
-		map[int]bool{1: false, 2: false},
-		NewKeyedHashSetFromSlice([]record{{ID: 1}}, recordID),
-		recordID,
-	)
-	assert.Equal(t, 1, matched)
-	assert.False(t, hasExtra)
-}
-
-func TestNewKeyedHashSetIntersection(t *testing.T) {
-	result := NewKeyedHashSetIntersection(
-		recordID,
-		keyedSource[record]{{ID: 1}, {ID: 2, Name: "first"}, {ID: 2}},
-		keyedSource[record]{{ID: 2}, {ID: 3}},
-		keyedSource[record]{{ID: 2}},
-	)
-
-	assert.Equal(t, []record{{ID: 2, Name: "first"}}, slices.Collect(result.All()))
-	assert.True(t, NewKeyedHashSetIntersection(recordID).IsEmpty())
-	assert.True(t, NewKeyedHashSetIntersection(
-		recordID,
-		keyedSource[record]{},
-		keyedSource[record]{{ID: 1}},
-	).IsEmpty())
-	assert.ElementsMatch(t, []record{{ID: 1}, {ID: 2}}, slices.Collect(
-		NewKeyedHashSetIntersection(
-			recordID,
-			keyedSource[record]{{ID: 1}, {ID: 2}, {ID: 2}},
-		).All(),
-	))
-	assert.Equal(t, []record{{ID: 2, Name: "first"}}, slices.Collect(
-		NewKeyedHashSetIntersection(
-			recordID,
-			keyedSource[record]{{ID: 2, Name: "first"}},
-			keyedSource[record]{{ID: 1}, {ID: 2}, {ID: 3}},
-		).All(),
-	))
-	filter := NewKeyedHashSetFromSlice([]record{{ID: 2}}, recordID)
-	assert.Equal(t, []record{{ID: 2, Name: "first"}}, slices.Collect(
-		NewKeyedHashSetIntersection(
-			recordID,
-			keyedSource[record]{{ID: 1}, {ID: 2, Name: "first"}},
-			filter,
-		).All(),
-	))
-	assert.True(t, NewKeyedHashSetIntersection(
-		recordID,
-		keyedSource[record]{{ID: 1}, {ID: 2}},
-		keyedSource[record]{{ID: 1}},
-		keyedSource[record]{{ID: 2}},
-	).IsEmpty())
-}
-
-func TestNewKeyedHashSetDifference(t *testing.T) {
-	assert.True(t, NewKeyedHashSetDifference(recordID).IsEmpty())
-	assert.Equal(t, []record{{ID: 1, Name: "first"}}, slices.Collect(
-		NewKeyedHashSetDifference(
-			recordID,
-			keyedSource[record]{{ID: 1, Name: "first"}, {ID: 2}},
-			NewKeyedHashSetFromSlice([]record{{ID: 2}}, recordID),
-		).All(),
-	))
-	assert.True(t, NewKeyedHashSetDifference(
-		recordID,
-		keyedSource[record]{{ID: 1}, {ID: 2}},
-		keyedSource[record]{{ID: 1}, {ID: 2}},
-		keyedSource[record]{{ID: 3}},
-	).IsEmpty())
-}
-
-func TestNewKeyedHashSetSymmetricDifference(t *testing.T) {
-	result := NewKeyedHashSetSymmetricDifference(
-		recordID,
-		keyedSource[record]{{ID: 1}, {ID: 2}, {ID: 2}},
-		keyedSource[record]{{ID: 2}, {ID: 3, Name: "three"}},
-	)
-
-	assert.ElementsMatch(t, []record{{ID: 1}, {ID: 3, Name: "three"}}, slices.Collect(result.All()))
-	assert.True(t, NewKeyedHashSetSymmetricDifference(recordID).IsEmpty())
-}
-
 func TestKeyedHashSet_Clone(t *testing.T) {
 	original := NewKeyedHashSetFromSlice([]record{
 		{ID: 1, Name: "one"},
@@ -525,11 +276,11 @@ func TestKeyedHashSet_Union(t *testing.T) {
 		{ID: 1, Name: "one"},
 		{ID: 2, Name: "left"},
 	}, recordID)
-	result := original.Union(keyedSource[record]{
+	result := original.Union(NewKeyedHashSetFromSlice([]record{
 		{ID: 2, Name: "right"},
 		{ID: 3, Name: "three"},
 		{ID: 3, Name: "duplicate"},
-	})
+	}, recordID))
 	self := original.Union(original)
 
 	assert.ElementsMatch(t, []record{
@@ -550,8 +301,8 @@ func TestKeyedHashSet_Intersection(t *testing.T) {
 		{ID: 3, Name: "three"},
 	}, recordID)
 	result := original.Intersection(
-		keyedSource[record]{{ID: 2, Name: "right"}, {ID: 3}},
-		keyedSource[record]{{ID: 2, Name: "again"}},
+		NewKeyedHashSetFromSlice([]record{{ID: 2, Name: "right"}, {ID: 3}}, recordID),
+		NewKeyedHashSetFromSlice([]record{{ID: 2, Name: "again"}}, recordID),
 	)
 
 	assert.Equal(t, []record{{ID: 2, Name: "left"}}, slices.Collect(result.All()))
@@ -559,10 +310,10 @@ func TestKeyedHashSet_Intersection(t *testing.T) {
 	assert.ElementsMatch(t, slices.Collect(original.All()), slices.Collect(
 		original.Intersection(original).All(),
 	))
-	assert.True(t, original.Intersection(keyedSource[record]{}).IsEmpty())
+	assert.True(t, original.Intersection(NewKeyedHashSetFromSlice([]record{}, recordID)).IsEmpty())
 	assert.True(t, original.Intersection(
-		keyedSource[record]{{ID: 1}},
-		keyedSource[record]{{ID: 2}},
+		NewKeyedHashSetFromSlice([]record{{ID: 1}}, recordID),
+		NewKeyedHashSetFromSlice([]record{{ID: 2}}, recordID),
 	).IsEmpty())
 	assert.Equal(t, []record{{ID: 2, Name: "left"}}, slices.Collect(
 		original.Intersection(NewKeyedHashSetFromSlice(
@@ -572,7 +323,7 @@ func TestKeyedHashSet_Intersection(t *testing.T) {
 	))
 
 	empty := NewKeyedHashSet(0, recordID)
-	assert.True(t, empty.Intersection(keyedSource[record]{{ID: 1}}).IsEmpty())
+	assert.True(t, empty.Intersection(NewKeyedHashSetFromSlice([]record{{ID: 1}}, recordID)).IsEmpty())
 }
 
 func TestKeyedHashSet_Difference(t *testing.T) {
@@ -582,8 +333,8 @@ func TestKeyedHashSet_Difference(t *testing.T) {
 		{ID: 3, Name: "three"},
 	}, recordID)
 	result := original.Difference(
-		keyedSource[record]{{ID: 2}, {ID: 2}},
-		keyedSource[record]{{ID: 4}},
+		NewKeyedHashSetFromSlice([]record{{ID: 2}, {ID: 2}}, recordID),
+		NewKeyedHashSetFromSlice([]record{{ID: 4}}, recordID),
 	)
 
 	assert.ElementsMatch(t, []record{
@@ -596,7 +347,7 @@ func TestKeyedHashSet_Difference(t *testing.T) {
 	))
 	assert.True(t, original.Difference(original).IsEmpty())
 	assert.True(t, original.Difference(
-		keyedSource[record]{{ID: 1}, {ID: 2}, {ID: 3}},
+		NewKeyedHashSetFromSlice([]record{{ID: 1}, {ID: 2}, {ID: 3}}, recordID),
 	).IsEmpty())
 }
 
@@ -606,9 +357,9 @@ func TestKeyedHashSet_SymmetricDifference(t *testing.T) {
 		{ID: 2, Name: "left"},
 	}, recordID)
 	result := original.SymmetricDifference(
-		keyedSource[record]{{ID: 2}, {ID: 3, Name: "first"}},
-		keyedSource[record]{{ID: 3, Name: "second"}},
-		keyedSource[record]{{ID: 3, Name: "third"}, {ID: 4, Name: "four"}},
+		NewKeyedHashSetFromSlice([]record{{ID: 2}, {ID: 3, Name: "first"}}, recordID),
+		NewKeyedHashSetFromSlice([]record{{ID: 3, Name: "second"}}, recordID),
+		NewKeyedHashSetFromSlice([]record{{ID: 3, Name: "third"}, {ID: 4, Name: "four"}}, recordID),
 	)
 
 	assert.ElementsMatch(t, []record{
@@ -630,7 +381,7 @@ func TestKeyedHashSet_SymmetricDifference(t *testing.T) {
 	assert.Equal(t, []record{
 		{ID: 1, Name: "one"},
 	}, slices.Collect(original.SymmetricDifference(
-		keyedSource[record]{{ID: 2}, {ID: 2}},
+		NewKeyedHashSetFromSlice([]record{{ID: 2}, {ID: 2}}, recordID),
 	).All()))
 	byNameLen := func(value record) int {
 		return len(value.Name)
@@ -686,52 +437,52 @@ func TestKeyedHashSet_RelationsReapplyReceiverIdentity(t *testing.T) {
 func TestKeyedHashSet_Equal(t *testing.T) {
 	set := NewKeyedHashSetFromSlice([]record{{ID: 1}, {ID: 2}}, recordID)
 
-	assert.True(t, set.Equal(keyedSource[record]{{ID: 1}, {ID: 2}, {ID: 2}}))
+	assert.True(t, set.Equal(NewKeyedHashSetFromSlice([]record{{ID: 1}, {ID: 2}, {ID: 2}}, recordID)))
 	assert.True(t, set.Equal(set))
-	assert.False(t, set.Equal(keyedSource[record]{{ID: 1}}))
-	assert.False(t, set.Equal(keyedSource[record]{{ID: 1}, {ID: 3}}))
+	assert.False(t, set.Equal(NewKeyedHashSetFromSlice([]record{{ID: 1}}, recordID)))
+	assert.False(t, set.Equal(NewKeyedHashSetFromSlice([]record{{ID: 1}, {ID: 3}}, recordID)))
 }
 
 func TestKeyedHashSet_IsSubset(t *testing.T) {
 	set := NewKeyedHashSetFromSlice([]record{{ID: 1}, {ID: 2}}, recordID)
 
-	assert.True(t, set.IsSubset(keyedSource[record]{{ID: 1}, {ID: 2}, {ID: 2}, {ID: 3}}))
+	assert.True(t, set.IsSubset(NewKeyedHashSetFromSlice([]record{{ID: 1}, {ID: 2}, {ID: 2}, {ID: 3}}, recordID)))
 	assert.True(t, set.IsSubset(set))
-	assert.False(t, set.IsSubset(keyedSource[record]{{ID: 1}}))
-	assert.False(t, set.IsSubset(keyedSource[record]{{ID: 1}, {ID: 3}}))
+	assert.False(t, set.IsSubset(NewKeyedHashSetFromSlice([]record{{ID: 1}}, recordID)))
+	assert.False(t, set.IsSubset(NewKeyedHashSetFromSlice([]record{{ID: 1}, {ID: 3}}, recordID)))
 }
 
 func TestKeyedHashSet_IsProperSubset(t *testing.T) {
 	set := NewKeyedHashSetFromSlice([]record{{ID: 1}, {ID: 2}}, recordID)
 
-	assert.False(t, set.IsProperSubset(keyedSource[record]{{ID: 1}}))
-	assert.True(t, set.IsProperSubset(keyedSource[record]{{ID: 1}, {ID: 2}, {ID: 3}}))
-	assert.False(t, set.IsProperSubset(keyedSource[record]{{ID: 1}, {ID: 2}, {ID: 2}}))
-	assert.False(t, set.IsProperSubset(keyedSource[record]{{ID: 1}, {ID: 3}, {ID: 4}}))
+	assert.False(t, set.IsProperSubset(NewKeyedHashSetFromSlice([]record{{ID: 1}}, recordID)))
+	assert.True(t, set.IsProperSubset(NewKeyedHashSetFromSlice([]record{{ID: 1}, {ID: 2}, {ID: 3}}, recordID)))
+	assert.False(t, set.IsProperSubset(NewKeyedHashSetFromSlice([]record{{ID: 1}, {ID: 2}, {ID: 2}}, recordID)))
+	assert.False(t, set.IsProperSubset(NewKeyedHashSetFromSlice([]record{{ID: 1}, {ID: 3}, {ID: 4}}, recordID)))
 }
 
 func TestKeyedHashSet_IsSuperset(t *testing.T) {
 	set := NewKeyedHashSetFromSlice([]record{{ID: 1}, {ID: 2}, {ID: 3}}, recordID)
 
-	assert.True(t, set.IsSuperset(keyedSource[record]{{ID: 1}, {ID: 2}, {ID: 2}}))
+	assert.True(t, set.IsSuperset(NewKeyedHashSetFromSlice([]record{{ID: 1}, {ID: 2}, {ID: 2}}, recordID)))
 	assert.True(t, set.IsSuperset(set))
-	assert.False(t, set.IsSuperset(keyedSource[record]{{ID: 1}, {ID: 4}}))
+	assert.False(t, set.IsSuperset(NewKeyedHashSetFromSlice([]record{{ID: 1}, {ID: 4}}, recordID)))
 }
 
 func TestKeyedHashSet_IsProperSuperset(t *testing.T) {
 	set := NewKeyedHashSetFromSlice([]record{{ID: 1}, {ID: 2}, {ID: 3}}, recordID)
 
-	assert.True(t, set.IsProperSuperset(keyedSource[record]{{ID: 1}, {ID: 2}, {ID: 2}}))
-	assert.False(t, set.IsProperSuperset(keyedSource[record]{{ID: 1}, {ID: 2}, {ID: 3}}))
+	assert.True(t, set.IsProperSuperset(NewKeyedHashSetFromSlice([]record{{ID: 1}, {ID: 2}, {ID: 2}}, recordID)))
+	assert.False(t, set.IsProperSuperset(NewKeyedHashSetFromSlice([]record{{ID: 1}, {ID: 2}, {ID: 3}}, recordID)))
 	assert.False(t, set.IsProperSuperset(set))
-	assert.False(t, set.IsProperSuperset(keyedSource[record]{{ID: 1}, {ID: 4}}))
+	assert.False(t, set.IsProperSuperset(NewKeyedHashSetFromSlice([]record{{ID: 1}, {ID: 4}}, recordID)))
 }
 
 func TestKeyedHashSet_IsDisjoint(t *testing.T) {
 	set := NewKeyedHashSetFromSlice([]record{{ID: 1}, {ID: 2}}, recordID)
 
-	assert.True(t, set.IsDisjoint(keyedSource[record]{{ID: 3}, {ID: 4}, {ID: 4}}))
-	assert.False(t, set.IsDisjoint(keyedSource[record]{{ID: 2}, {ID: 3}}))
+	assert.True(t, set.IsDisjoint(NewKeyedHashSetFromSlice([]record{{ID: 3}, {ID: 4}, {ID: 4}}, recordID)))
+	assert.False(t, set.IsDisjoint(NewKeyedHashSetFromSlice([]record{{ID: 2}, {ID: 3}}, recordID)))
 	assert.False(t, set.IsDisjoint(set))
 	empty := NewKeyedHashSet(0, recordID)
 	assert.True(t, empty.IsDisjoint(empty))
@@ -741,8 +492,8 @@ func TestKeyedHashSet_UnionWith(t *testing.T) {
 	set := NewKeyedHashSetFromSlice([]record{{ID: 1}, {ID: 2, Name: "left"}}, recordID)
 
 	assert.Equal(t, 2, set.UnionWith(
-		keyedSource[record]{{ID: 2, Name: "right"}, {ID: 3, Name: "three"}},
-		keyedSource[record]{{ID: 4, Name: "four"}},
+		NewKeyedHashSetFromSlice([]record{{ID: 2, Name: "right"}, {ID: 3, Name: "three"}}, recordID),
+		NewKeyedHashSetFromSlice([]record{{ID: 4, Name: "four"}}, recordID),
 	))
 	assert.Zero(t, set.UnionWith())
 	assert.Zero(t, set.UnionWith(set))
@@ -769,20 +520,20 @@ func TestKeyedHashSet_IntersectWith(t *testing.T) {
 	}, recordID)
 
 	assert.Equal(t, 3, set.IntersectWith(
-		keyedSource[record]{{ID: 2}, {ID: 3}, {ID: 4}, {ID: 4}},
-		keyedSource[record]{{ID: 3, Name: "query"}},
+		NewKeyedHashSetFromSlice([]record{{ID: 2}, {ID: 3}, {ID: 4}, {ID: 4}}, recordID),
+		NewKeyedHashSetFromSlice([]record{{ID: 3, Name: "query"}}, recordID),
 	))
 	assert.Zero(t, set.IntersectWith())
 	assert.Zero(t, set.IntersectWith(set))
 	assert.Equal(t, []record{{ID: 3, Name: "stored"}}, slices.Collect(set.All()))
 
-	assert.Equal(t, 1, set.IntersectWith(keyedSource[record]{}))
+	assert.Equal(t, 1, set.IntersectWith(NewKeyedHashSetFromSlice([]record{}, recordID)))
 	assert.True(t, set.IsEmpty())
 
 	set.Add(record{ID: 1}, record{ID: 2})
 	assert.Equal(t, 2, set.IntersectWith(
-		keyedSource[record]{{ID: 1}},
-		keyedSource[record]{{ID: 2}},
+		NewKeyedHashSetFromSlice([]record{{ID: 1}}, recordID),
+		NewKeyedHashSetFromSlice([]record{{ID: 2}}, recordID),
 	))
 	assert.True(t, set.IsEmpty())
 }
@@ -791,18 +542,18 @@ func TestKeyedHashSet_DifferenceWith(t *testing.T) {
 	set := NewKeyedHashSetFromSlice([]record{{ID: 1}, {ID: 2}, {ID: 3}, {ID: 4}}, recordID)
 
 	assert.Equal(t, 2, set.DifferenceWith(
-		keyedSource[record]{{ID: 2}, {ID: 2}},
-		keyedSource[record]{{ID: 4}, {ID: 5}},
+		NewKeyedHashSetFromSlice([]record{{ID: 2}, {ID: 2}}, recordID),
+		NewKeyedHashSetFromSlice([]record{{ID: 4}, {ID: 5}}, recordID),
 	))
 	assert.Zero(t, set.DifferenceWith())
 	assert.ElementsMatch(t, []record{{ID: 1}, {ID: 3}}, slices.Collect(set.All()))
 
 	assert.Equal(t, 2, set.DifferenceWith(set))
 	assert.True(t, set.IsEmpty())
-	assert.Zero(t, set.DifferenceWith(keyedSource[record]{{ID: 1}}))
+	assert.Zero(t, set.DifferenceWith(NewKeyedHashSetFromSlice([]record{{ID: 1}}, recordID)))
 
 	set.Add(record{ID: 1}, record{ID: 2})
-	assert.Equal(t, 2, set.DifferenceWith(keyedSource[record]{{ID: 1}, {ID: 2}}))
+	assert.Equal(t, 2, set.DifferenceWith(NewKeyedHashSetFromSlice([]record{{ID: 1}, {ID: 2}}, recordID)))
 	assert.True(t, set.IsEmpty())
 
 	set.Add(record{ID: 1}, record{ID: 2})
@@ -828,8 +579,8 @@ func TestKeyedHashSet_SymmetricDifferenceWith(t *testing.T) {
 	set.Clear()
 
 	assert.Equal(t, 2, set.SymmetricDifferenceWith(
-		keyedSource[record]{{ID: 1, Name: "one"}, {ID: 2}, {ID: 2}},
-		keyedSource[record]{{ID: 2}, {ID: 3, Name: "three"}, {ID: 3}},
+		NewKeyedHashSetFromSlice([]record{{ID: 1, Name: "one"}, {ID: 2}, {ID: 2}}, recordID),
+		NewKeyedHashSetFromSlice([]record{{ID: 2}, {ID: 3, Name: "three"}, {ID: 3}}, recordID),
 	))
 	assert.ElementsMatch(t, []record{
 		{ID: 1, Name: "one"},
@@ -855,8 +606,8 @@ func TestKeyedHashSet_SymmetricDifferenceWith(t *testing.T) {
 
 	assert.Equal(t, 2, set.SymmetricDifferenceWith(
 		other,
-		keyedSource[record]{{ID: 2}},
-		keyedSource[record]{{ID: 3}},
+		NewKeyedHashSetFromSlice([]record{{ID: 2}}, recordID),
+		NewKeyedHashSetFromSlice([]record{{ID: 3}}, recordID),
 	))
 	assert.Equal(t, 2, set.Len())
 	assert.True(t, set.Contains(record{ID: 1}))
@@ -864,14 +615,14 @@ func TestKeyedHashSet_SymmetricDifferenceWith(t *testing.T) {
 
 	set.Clear()
 	assert.Equal(t, 1, set.SymmetricDifferenceWith(
-		keyedSource[record]{{ID: 1}},
+		NewKeyedHashSetFromSlice([]record{{ID: 1}}, recordID),
 		NewKeyedHashSetFromSlice([]record{{ID: 1}, {ID: 2}}, recordID),
 	))
 	assert.Equal(t, []record{{ID: 2}}, slices.Collect(set.All()))
 
 	set.Clear()
 	assert.Equal(t, 1, set.SymmetricDifferenceWith(
-		keyedSource[record]{{ID: 2}},
+		NewKeyedHashSetFromSlice([]record{{ID: 2}}, recordID),
 		other,
 	))
 	assert.Equal(t, 1, set.Len())
@@ -880,16 +631,16 @@ func TestKeyedHashSet_SymmetricDifferenceWith(t *testing.T) {
 	set.Clear()
 	set.Add(record{ID: 1})
 	assert.Equal(t, 2, set.SymmetricDifferenceWith(
-		keyedSource[record]{{ID: 1}},
-		keyedSource[record]{{ID: 2}},
+		NewKeyedHashSetFromSlice([]record{{ID: 1}}, recordID),
+		NewKeyedHashSetFromSlice([]record{{ID: 2}}, recordID),
 	))
 	assert.Equal(t, []record{{ID: 2}}, slices.Collect(set.All()))
 }
 
 func TestKeyedHashSet_SymmetricDifferenceWithRepresentativeMatchesPure(t *testing.T) {
 	initial := NewKeyedHashSetFromSlice([]record{{ID: 1, Name: "original"}}, recordID)
-	remove := keyedSource[record]{{ID: 1, Name: "remove"}}
-	reinsert := keyedSource[record]{{ID: 1, Name: "last representative"}}
+	remove := NewKeyedHashSetFromSlice([]record{{ID: 1, Name: "remove"}}, recordID)
+	reinsert := NewKeyedHashSetFromSlice([]record{{ID: 1, Name: "last representative"}}, recordID)
 
 	pure := initial.SymmetricDifference(remove, reinsert)
 	inPlace := initial.Clone()
@@ -899,14 +650,14 @@ func TestKeyedHashSet_SymmetricDifferenceWithRepresentativeMatchesPure(t *testin
 	assert.Equal(t, []record{{ID: 1, Name: "last representative"}}, slices.Collect(inPlace.All()))
 }
 
-func TestKeyedHashSet_SymmetricDifferenceWithSingleGenericSource(t *testing.T) {
+func TestKeyedHashSet_SymmetricDifferenceWithSingleOperand(t *testing.T) {
 	set := KeyedHashSet[record, int]{keyOf: recordID}
-	source := keyedSource[record]{{ID: 1, Name: "first"}, {ID: 1, Name: "duplicate"}, {ID: 2}}
+	source := NewKeyedHashSetFromSlice([]record{{ID: 1, Name: "first"}, {ID: 1, Name: "duplicate"}, {ID: 2}}, recordID)
 
 	assert.Equal(t, 2, set.SymmetricDifferenceWith(source))
 	assert.ElementsMatch(t, []record{{ID: 1, Name: "first"}, {ID: 2}}, slices.Collect(set.All()))
 
-	assert.Equal(t, 1, set.SymmetricDifferenceWith(keyedSource[record]{{ID: 1, Name: "remove"}}))
+	assert.Equal(t, 1, set.SymmetricDifferenceWith(NewKeyedHashSetFromSlice([]record{{ID: 1, Name: "remove"}}, recordID)))
 	assert.ElementsMatch(t, []record{{ID: 2}}, slices.Collect(set.All()))
 }
 
@@ -915,16 +666,16 @@ func TestKeyedHashSet_SymmetricDifferenceWithAllocatesForZeroValueReceiver(t *te
 	assert.Nil(t, set.values)
 
 	assert.Equal(t, 2, set.SymmetricDifferenceWith(
-		keyedSource[record]{{ID: 1}},
-		keyedSource[record]{{ID: 2}},
+		NewKeyedHashSetFromSlice([]record{{ID: 1}}, recordID),
+		NewKeyedHashSetFromSlice([]record{{ID: 2}}, recordID),
 	))
 	assert.NotNil(t, set.values)
 	assert.ElementsMatch(t, []record{{ID: 1}, {ID: 2}}, slices.Collect(set.All()))
 
 	set = KeyedHashSet[record, int]{keyOf: recordID}
 	assert.Zero(t, set.SymmetricDifferenceWith(
-		keyedSource[record]{{ID: 1}},
-		keyedSource[record]{{ID: 1}},
+		NewKeyedHashSetFromSlice([]record{{ID: 1}}, recordID),
+		NewKeyedHashSetFromSlice([]record{{ID: 1}}, recordID),
 	))
 	assert.Nil(t, set.values)
 }
