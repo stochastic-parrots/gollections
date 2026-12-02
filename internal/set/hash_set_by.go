@@ -228,7 +228,10 @@ func (set *KeyedHashSet[T, K]) Difference(
 // number of the receiver and other operands. A surviving identity uses the
 // representative from the last operand that toggles it into the result.
 //
-// Complexity: O(N + sum of operand lengths) on average, plus keyOf calls.
+// Complexity: O(C + len(others) + M + S) on average, plus keyOf calls.
+// C is the number of allocated map slots in the receiver, M is the total
+// allocated slots in the operands, and S sums the slots cleared in the
+// scratch map, counting repeated clears of the same allocation.
 func (set *KeyedHashSet[T, K]) SymmetricDifference(
 	others ...*KeyedHashSet[T, K],
 ) *KeyedHashSet[T, K] {
@@ -470,7 +473,9 @@ func (set *KeyedHashSet[T, K]) DifferenceWith(
 // toggled into the receiver uses the representative from the last operand that
 // makes it present.
 //
-// Complexity: O(sum of operand lengths) on average, plus keyOf calls.
+// Complexity: O(len(others) + M + S) on average, plus keyOf calls.
+// M is the total allocated map slots in the operands, and S sums the slots
+// cleared in the scratch map, counting repeated clears of the same allocation.
 func (set *KeyedHashSet[T, K]) SymmetricDifferenceWith(
 	others ...*KeyedHashSet[T, K],
 ) int {
