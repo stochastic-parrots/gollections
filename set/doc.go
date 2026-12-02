@@ -69,8 +69,8 @@
 //
 // Equal, IsSubset, IsProperSubset, IsSuperset, IsProperSuperset, and IsDisjoint
 // are package functions over [Readonly] sets that use direct Go equality.
-// Their EqualBy, IsSubsetBy, IsProperSubsetBy, IsSupersetBy,
-// IsProperSupersetBy, and IsDisjointBy counterparts accept an identity
+// Values that compare equal in Go count as one identity, even if an operand
+// stores them under different keys. The By counterparts accept an identity
 // function and apply it to all operands. Equality functions compare each
 // operand with the first; disjointness functions require every pair to be
 // disjoint. KeyedHashSet also exposes relations as methods that use the

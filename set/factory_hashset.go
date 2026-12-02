@@ -89,8 +89,10 @@ func HashSetFromSeq[T comparable](seq iter.Seq[T]) *HashSet[T] { return set.NewH
 // HashSetFromSource uses source.Len() as the initial capacity and
 // consumes source.All() once into independent map storage.
 //
-// N is the current number of values (Len()). C is the number of allocated
-// map slots, which can exceed N after preallocation or removals.
+// C is the number of allocated slots in the result's map. For construction,
+// N is source.Len(), L is the cost of computing it, and A is the cost of a
+// full traversal of source.All(). For example, a map-backed source can have
+// more allocated slots than values to yield.
 //
 // Performance Summary (Time Complexity):
 //
@@ -104,8 +106,9 @@ func HashSetFromSeq[T comparable](seq iter.Seq[T]) *HashSet[T] { return set.NewH
 //	Add(xs... T)       O(len(xs)) on average
 //	Remove(xs... T)    O(len(xs)) on average
 //	Clear()            O(C)
+//	MarshalJSON()      O(C)
 //
-// Complexity: O(N) on average, where N is source.Len().
+// Complexity: O(N) on average plus L and A.
 func HashSetFromSource[T comparable](source Source[T]) *HashSet[T] {
 	result := NewHashSet[T](source.Len())
 	for value := range source.All() {

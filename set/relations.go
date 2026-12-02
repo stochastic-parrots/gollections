@@ -15,9 +15,6 @@ func Equal[T comparable](first Readonly[T], others ...Readonly[T]) bool {
 }
 
 func equal[T comparable](left, right Readonly[T]) bool {
-	if left.Len() != right.Len() {
-		return false
-	}
 	if leftSet, ok := left.(*HashSet[T]); ok {
 		if rightSet, ok := right.(*HashSet[T]); ok {
 			return leftSet.Equal(rightSet)
@@ -155,19 +152,21 @@ func equalIdentities[T any, K comparable](left, right Readonly[T], keyOf func(T)
 }
 
 func isHashSubset[T comparable](subset, superset Readonly[T], proper bool) bool {
-	if subset.Len() > superset.Len() || proper && subset.Len() == superset.Len() {
-		return false
-	}
 	if supersetSet, ok := superset.(*HashSet[T]); ok {
 		if subsetSet, ok := subset.(*HashSet[T]); ok {
+			if proper {
+				return subsetSet.IsProperSubset(supersetSet)
+			}
 			return subsetSet.IsSubset(supersetSet)
 		}
-		for value := range subset.All() {
-			if !supersetSet.Contains(value) {
-				return false
+		if !proper {
+			for value := range subset.All() {
+				if !supersetSet.Contains(value) {
+					return false
+				}
 			}
+			return true
 		}
-		return true
 	}
 	return isSubsetBy(subset, superset, identity[T], proper)
 }

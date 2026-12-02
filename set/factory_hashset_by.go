@@ -106,8 +106,10 @@ func KeyedHashSetFromSeq[T any, K comparable](keyOf func(T) K, seq iter.Seq[T]) 
 // The first value for each derived key is preserved.
 // keyOf must be non-nil and stable.
 //
-// N is the current number of values (Len()). C is the number of allocated
-// map slots, which can exceed N after preallocation or removals.
+// C is the number of allocated slots in the result's map. For construction,
+// N is source.Len(), L is the cost of computing it, and A is the cost of a
+// full traversal of source.All(). For example, a map-backed source can have
+// more allocated slots than values to yield.
 //
 // Performance Summary (Time Complexity):
 //
@@ -121,8 +123,9 @@ func KeyedHashSetFromSeq[T any, K comparable](keyOf func(T) K, seq iter.Seq[T]) 
 //	Add(xs... T)       O(len(xs)) on average + len(xs) keyOf calls
 //	Remove(xs... T)    O(len(xs)) on average + len(xs) keyOf calls
 //	Clear()            O(C)
+//	MarshalJSON()      O(C)
 //
-// Complexity: O(N) on average plus N keyOf calls, where N is source.Len().
+// Complexity: O(N) on average plus L, A, and N calls to keyOf.
 func KeyedHashSetFromSource[T any, K comparable](keyOf func(T) K, source Source[T]) *KeyedHashSet[T, K] {
 	checkKeyOf(keyOf)
 	result := set.NewKeyedHashSet(source.Len(), keyOf)

@@ -43,12 +43,9 @@ func TestHashSetFromSource(t *testing.T) {
 		"Readonly":   list.AsReadonly(values),
 	} {
 		t.Run(name, func(t *testing.T) {
-			left := set.HashSetFrom([]int{1, 2})
-			result := left.Union(set.HashSetFromSource(source))
+			result := set.HashSetFromSource(source)
 
-			assert.Equal(t, 3, source.Len())
-			assert.ElementsMatch(t, []int{1, 2, 3}, slices.Collect(result.All()))
-			assert.ElementsMatch(t, []int{1, 2}, slices.Collect(left.All()))
+			assert.ElementsMatch(t, []int{2, 3}, slices.Collect(result.All()))
 			assert.Equal(t, []int{2, 3, 3}, slices.Collect(values.All()))
 		})
 	}
