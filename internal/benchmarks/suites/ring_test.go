@@ -223,13 +223,14 @@ func BenchmarkRing_BySize(b *testing.B) {
 		b.Run(fmt.Sprintf("Cap=%d", capacity), func(b *testing.B) {
 			for _, implementation := range getRingSuite[bool](capacity) {
 				b.Run("Library="+implementation.Name, func(b *testing.B) {
+					b.StopTimer()
 					buffer := implementation.Factory()
 					b.ReportAllocs()
-					for b.Loop() {
-						b.StopTimer()
+					for range b.N {
 						buffer.Clear()
 						b.StartTimer()
 						_ = algorithms.WindowBySize(outcomes, buffer)
+						b.StopTimer()
 					}
 					b.ReportMetric(float64(b.Elapsed().Nanoseconds())/(float64(b.N)*float64(len(outcomes))), "ns/outcome")
 				})
@@ -247,13 +248,14 @@ func BenchmarkRing_ByTimeBuckets(b *testing.B) {
 				b.Run(fmt.Sprintf("Cap=%d", capacity), func(b *testing.B) {
 					for _, implementation := range getRingSuite[models.WindowCounts](capacity) {
 						b.Run("Library="+implementation.Name, func(b *testing.B) {
+							b.StopTimer()
 							buffer := implementation.Factory()
 							b.ReportAllocs()
-							for b.Loop() {
-								b.StopTimer()
+							for range b.N {
 								buffer.Clear()
 								b.StartTimer()
 								_ = algorithms.WindowByTimeBuckets(outcomes, width, capacity, buffer)
+								b.StopTimer()
 							}
 							b.ReportMetric(float64(b.Elapsed().Nanoseconds())/(float64(b.N)*float64(len(outcomes))), "ns/outcome")
 						})
