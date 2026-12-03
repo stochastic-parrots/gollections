@@ -70,6 +70,9 @@
 //   - [github.com/stochastic-parrots/gollections/deque]:
 //     Double-ended queues backed by circular arrays or linked nodes.
 //
+//   - [github.com/stochastic-parrots/gollections/ring]:
+//     Fixed-capacity buffers with oldest-value eviction.
+//
 //   - [github.com/stochastic-parrots/gollections/heap]:
 //     Priority-based ordering (Min/Max Heaps).
 //

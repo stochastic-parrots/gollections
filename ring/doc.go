@@ -1,0 +1,17 @@
+// Package ring provides a generic fixed-capacity ring buffer for bounded
+// histories and rolling aggregates. Inserting into a full ring returns the
+// oldest value for the caller to account for. Callers manage time-based
+// expiration and aggregate updates.
+//
+// Construct an [ArrayRing] with [NewArray] before inserting values. The zero
+// value has length and capacity zero. It supports queries, iteration,
+// ReplaceBack, and Clear, while Push panics. An initialized ring owns its
+// storage. Pass it by pointer. Values are stored using Go assignment semantics.
+//
+// All and Enumerate traverse from oldest to newest. Enumerate numbers values
+// from zero. Iterators observe the ring when iteration begins. Callers must
+// avoid mutation while iteration is running.
+//
+// Use [AsReadonly] to observe a ring through a live view. Callers must
+// synchronize shared access when any goroutine may mutate the ring.
+package ring
