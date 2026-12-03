@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/stochastic-parrots/gollections/list"
 	"github.com/stochastic-parrots/gollections/set"
 )
 
@@ -85,8 +86,9 @@ func ExampleHashSet_Union() {
 	// [1 2 3]
 }
 
-func ExampleHashSetFromSource() {
-	result := set.HashSetFromSource(set.SourceFromSlice([]int{1, 2, 2}))
+func ExampleHashSetFromCollection() {
+	values := list.ArrayFrom([]int{1, 2, 2})
+	result := set.HashSetFromCollection(list.AsReadonly(values))
 
 	fmt.Println(slices.Sorted(result.All()))
 

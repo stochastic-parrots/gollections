@@ -3,51 +3,9 @@ package set
 import (
 	"encoding/json"
 	"iter"
-	"slices"
 
 	"github.com/stochastic-parrots/gollections"
 )
-
-// Source defines sized iteration over values for constructing sets.
-// Len reports the number of values yielded by All.
-type Source[T any] interface {
-	All() iter.Seq[T]
-	Len() int
-}
-
-// SourceFromSlice wraps values as a sized [Source] without copying the slice.
-// Element updates made before iteration begins are visible to the source.
-// Callers must not mutate the slice while it is being iterated.
-//
-// Performance Summary (Time Complexity):
-//
-//	Operation          Time Complexity
-//	----------------   ---------------
-//	All()              O(N)
-//	Len()              O(1)
-//
-// Complexity: O(1).
-func SourceFromSlice[T any](values []T) *SliceSource[T] {
-	return &SliceSource[T]{values: values}
-}
-
-// SliceSource iterates over a slice as a [Source] without copying it. Its zero
-// value represents an empty source; use [SourceFromSlice] to wrap a slice.
-type SliceSource[T any] struct {
-	values []T
-}
-
-// All returns a lazy iterator over the wrapped slice.
-func (source *SliceSource[T]) All() iter.Seq[T] {
-	return slices.Values(source.values)
-}
-
-// Len returns the number of values in the wrapped slice.
-func (source *SliceSource[T]) Len() int {
-	return len(source.values)
-}
-
-var _ Source[any] = (*SliceSource[any])(nil)
 
 // Readonly defines a non-mutable view of a set.
 type Readonly[T any] interface {

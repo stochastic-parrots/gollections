@@ -3,6 +3,7 @@ package set
 import (
 	"iter"
 
+	"github.com/stochastic-parrots/gollections"
 	"github.com/stochastic-parrots/gollections/internal/set"
 )
 
@@ -101,15 +102,15 @@ func KeyedHashSetFromSeq[T any, K comparable](keyOf func(T) K, seq iter.Seq[T]) 
 	return set.NewKeyedHashSetFromSeq(seq, keyOf)
 }
 
-// KeyedHashSetFromSource uses source.Len() as the initial capacity and
-// consumes source.All() once into independent map storage.
+// KeyedHashSetFromCollection uses values.Len() as the initial capacity and
+// consumes values.All() once into independent map storage.
 // The first value for each derived key is preserved.
 // keyOf must be non-nil and stable.
 //
 // C is the number of allocated slots in the result's map. For construction,
-// N is source.Len(), L is the cost of computing it, and A is the cost of a
-// full traversal of source.All(). For example, a map-backed source can have
-// more allocated slots than values to yield.
+// N is values.Len(), L is the cost of computing it, and A is the cost of a
+// full traversal of values.All(). A map-backed collection can have more
+// allocated slots than the number of values it yields.
 //
 // Performance Summary (Time Complexity):
 //
@@ -126,10 +127,10 @@ func KeyedHashSetFromSeq[T any, K comparable](keyOf func(T) K, seq iter.Seq[T]) 
 //	MarshalJSON()      O(C)
 //
 // Complexity: O(N) on average plus L, A, and N calls to keyOf.
-func KeyedHashSetFromSource[T any, K comparable](keyOf func(T) K, source Source[T]) *KeyedHashSet[T, K] {
+func KeyedHashSetFromCollection[T any, K comparable](keyOf func(T) K, values gollections.Collection[T]) *KeyedHashSet[T, K] {
 	checkKeyOf(keyOf)
-	result := set.NewKeyedHashSet(source.Len(), keyOf)
-	for value := range source.All() {
+	result := set.NewKeyedHashSet(values.Len(), keyOf)
+	for value := range values.All() {
 		result.Add(value)
 	}
 	return result

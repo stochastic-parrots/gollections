@@ -3,6 +3,7 @@ package set
 import (
 	"iter"
 
+	"github.com/stochastic-parrots/gollections"
 	"github.com/stochastic-parrots/gollections/internal/set"
 )
 
@@ -86,13 +87,13 @@ func HashSetFrom[T comparable](data []T) *HashSet[T] { return set.NewHashSetFrom
 // Complexity: O(N) on average, where N is the number of values yielded by seq.
 func HashSetFromSeq[T comparable](seq iter.Seq[T]) *HashSet[T] { return set.NewHashSetFromSeq(seq) }
 
-// HashSetFromSource uses source.Len() as the initial capacity and
-// consumes source.All() once into independent map storage.
+// HashSetFromCollection uses values.Len() as the initial capacity and
+// consumes values.All() once into independent map storage.
 //
 // C is the number of allocated slots in the result's map. For construction,
-// N is source.Len(), L is the cost of computing it, and A is the cost of a
-// full traversal of source.All(). For example, a map-backed source can have
-// more allocated slots than values to yield.
+// N is values.Len(), L is the cost of computing it, and A is the cost of a
+// full traversal of values.All(). A map-backed collection can have more
+// allocated slots than the number of values it yields.
 //
 // Performance Summary (Time Complexity):
 //
@@ -109,9 +110,9 @@ func HashSetFromSeq[T comparable](seq iter.Seq[T]) *HashSet[T] { return set.NewH
 //	MarshalJSON()      O(C)
 //
 // Complexity: O(N) on average plus L and A.
-func HashSetFromSource[T comparable](source Source[T]) *HashSet[T] {
-	result := NewHashSet[T](source.Len())
-	for value := range source.All() {
+func HashSetFromCollection[T comparable](values gollections.Collection[T]) *HashSet[T] {
+	result := NewHashSet[T](values.Len())
+	for value := range values.All() {
 		result.Add(value)
 	}
 	return result

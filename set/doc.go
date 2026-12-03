@@ -28,7 +28,9 @@
 // [NewHashSet] and [NewKeyedHashSet] create empty sets. [HashSetFrom] and
 // [KeyedHashSetFrom] copy values into map storage without retaining the source
 // slice. [HashSetFromSeq] and [KeyedHashSetFromSeq] consume iterators once.
-// From and FromSeq discard duplicates while preserving the first value
+// [HashSetFromCollection] and [KeyedHashSetFromCollection] use the length of a
+// [gollections.Collection] to reserve capacity before consuming its iterator.
+// These constructors discard duplicates and preserve the first value
 // encountered for each identity. [KeyedHashSetFromMap] shares its input map;
 // [KeyedHashSetCloneMap] copies it. Both require every map key to match the
 // identity of its value.
@@ -44,10 +46,8 @@
 // their receivers. Calling a receiver operation without additional operands
 // returns a clone. Algebra methods accept operands of the same concrete type
 // as the receiver, passed as pointers. Initialized set structs must not be
-// copied. Use [HashSetFromSource] or [KeyedHashSetFromSource] to turn a sized
-// collection into a set before applying algebra.
-// [SourceFromSlice] wraps a slice without copying it, and [HashSetFrom] or
-// [KeyedHashSetFrom] can build a set directly from a slice.
+// copied. To use a slice, sequence, or collection as an operand, construct
+// a set from its values first.
 //
 // For keyed sets, an operand's values are projected through the receiver's
 // identity function, even when the other set has a different function.
