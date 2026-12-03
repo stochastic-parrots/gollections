@@ -15,6 +15,7 @@ func TestWindowBySize(t *testing.T) {
 	want := models.WindowCounts{Failures: 1, Attempts: 3}
 	assert.Equal(t, want, WindowBySize(outcomes, datastructs.NewRingWindow[bool](capacity)))
 	assert.Equal(t, want, WindowBySize(outcomes, datastructs.NewDequeWindow[bool](capacity)))
+	assert.Equal(t, want, WindowBySize(outcomes, datastructs.NewStdLibRingWindow[bool](capacity)))
 }
 
 func TestWindowByTimeBuckets(t *testing.T) {
@@ -44,6 +45,8 @@ func TestWindowByTimeBuckets(t *testing.T) {
 			deque := datastructs.NewDequeWindow[models.WindowCounts](test.capacity)
 			assert.Equal(t, test.want, WindowByTimeBuckets(trace, time.Second, test.capacity, ring))
 			assert.Equal(t, test.want, WindowByTimeBuckets(trace, time.Second, test.capacity, deque))
+			stdlib := datastructs.NewStdLibRingWindow[models.WindowCounts](test.capacity)
+			assert.Equal(t, test.want, WindowByTimeBuckets(trace, time.Second, test.capacity, stdlib))
 		})
 	}
 }

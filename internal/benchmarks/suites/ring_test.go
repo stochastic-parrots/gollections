@@ -13,6 +13,7 @@ import (
 )
 
 const (
+	stdlibRingLibrary = "stdlib_container_ring"
 	arrayRingLibrary  = "Gollections_ArrayRing"
 	arrayDequeLibrary = "Gollections_ArrayDeque"
 )
@@ -31,6 +32,19 @@ func BenchmarkRing_FullPush(b *testing.B) {
 }
 
 func benchmarkFullPush[T any](b *testing.B, capacity int, inputs [2]T) {
+	b.Run("Library="+stdlibRingLibrary, func(b *testing.B) {
+		buffer := datastructs.NewStdLibRingWindow[T](capacity)
+		for idx := range capacity {
+			buffer.Push(inputs[idx&1])
+		}
+		idx := 0
+		b.ReportAllocs()
+		for b.Loop() {
+			_, _ = buffer.Push(inputs[idx])
+			idx ^= 1
+		}
+	})
+
 	b.Run("Library="+arrayRingLibrary, func(b *testing.B) {
 		buffer := ring.NewArrayRing[T](capacity)
 		for idx := range capacity {
@@ -65,6 +79,20 @@ func BenchmarkRing_UpdateBucket(b *testing.B) {
 	const capacity = 100
 	values := models.NewWindowBuckets(capacity)
 
+	b.Run("Library="+stdlibRingLibrary, func(b *testing.B) {
+		buffer := datastructs.NewStdLibRingWindow[models.WindowCounts](capacity)
+		for _, value := range values {
+			buffer.Push(value)
+		}
+		b.ReportAllocs()
+		for b.Loop() {
+			buffer.UpdateBack(func(value models.WindowCounts) models.WindowCounts {
+				value.Attempts++
+				return value
+			})
+		}
+	})
+
 	b.Run("Library="+arrayRingLibrary, func(b *testing.B) {
 		buffer := ring.NewArrayRing[models.WindowCounts](capacity)
 		for _, value := range values {
@@ -95,6 +123,13 @@ func BenchmarkRing_PartialBucketPush(b *testing.B) {
 		size := capacity / 2
 		b.Run(fmt.Sprintf("Cap=%d/StartingLen=%d", capacity, size), func(b *testing.B) {
 			benchmarkBuckets(b, capacity, size, capacity-size,
+				func(buffers []*datastructs.StdLibRingWindow[models.WindowCounts], count int) {
+					for _, buffer := range buffers {
+						for range count {
+							_, _ = buffer.Push(models.WindowCounts{})
+						}
+					}
+				},
 				func(buffers []*ring.ArrayRing[models.WindowCounts], count int) {
 					for _, buffer := range buffers {
 						for range count {
@@ -122,6 +157,11 @@ func BenchmarkRing_Clear(b *testing.B) {
 		for _, size := range []int{capacity / 2, capacity} {
 			b.Run(fmt.Sprintf("Cap=%d/Len=%d", capacity, size), func(b *testing.B) {
 				benchmarkBuckets(b, capacity, size, 1,
+					func(buffers []*datastructs.StdLibRingWindow[models.WindowCounts], _ int) {
+						for _, buffer := range buffers {
+							buffer.Clear()
+						}
+					},
 					func(buffers []*ring.ArrayRing[models.WindowCounts], _ int) {
 						for _, buffer := range buffers {
 							buffer.Clear()
@@ -140,10 +180,26 @@ func BenchmarkRing_Clear(b *testing.B) {
 
 func benchmarkBuckets(
 	b *testing.B, capacity, size, operationsPerBuffer int,
+	runStdLib func([]*datastructs.StdLibRingWindow[models.WindowCounts], int),
 	runRing func([]*ring.ArrayRing[models.WindowCounts], int),
 	runDeque func([]*deque.RingBufferDeque[models.WindowCounts], int),
 ) {
 	values := models.NewWindowBuckets(size)
+
+	b.Run("Library="+stdlibRingLibrary, func(b *testing.B) {
+		benchmarkPreparedBatch(b, operationsPerBuffer,
+			func() *datastructs.StdLibRingWindow[models.WindowCounts] {
+				return datastructs.NewStdLibRingWindow[models.WindowCounts](capacity)
+			},
+			func(buffer *datastructs.StdLibRingWindow[models.WindowCounts]) {
+				buffer.Clear()
+				for _, value := range values {
+					buffer.Push(value)
+				}
+			},
+			runStdLib,
+		)
+	})
 
 	b.Run("Library="+arrayRingLibrary, func(b *testing.B) {
 		benchmarkPreparedBatch(b, operationsPerBuffer,
@@ -202,6 +258,12 @@ func benchmarkPreparedBatch[C any](
 
 func getRingSuite[T any](capacity int) datastructs.Implementations[datastructs.BucketWindowBuffer[T]] {
 	return datastructs.Implementations[datastructs.BucketWindowBuffer[T]]{
+		{
+			Name: stdlibRingLibrary,
+			Factory: func() datastructs.BucketWindowBuffer[T] {
+				return datastructs.NewStdLibRingWindow[T](capacity)
+			},
+		},
 		{
 			Name: arrayRingLibrary,
 			Factory: func() datastructs.BucketWindowBuffer[T] {
