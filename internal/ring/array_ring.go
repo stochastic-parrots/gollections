@@ -32,16 +32,14 @@ func (ring *ArrayRing[T]) Len() int { return ring.count }
 func (ring *ArrayRing[T]) Push(value T) (evicted T, overwritten bool) {
 	capacity := len(ring.data)
 	idx := ring.next
+	slot := &ring.data[idx]
 	overwritten = ring.count == capacity
 	if overwritten {
-		if capacity == 0 {
-			panic("ring: Push requires positive capacity")
-		}
-		evicted = ring.data[idx]
+		evicted = *slot
 	} else {
 		ring.count++
 	}
-	ring.data[idx] = value
+	*slot = value
 	idx++
 	if idx == capacity {
 		idx = 0
