@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/stochastic-parrots/gollections/list"
 	"github.com/stochastic-parrots/gollections/set"
 	"github.com/stretchr/testify/assert"
 )
@@ -39,6 +40,15 @@ func TestKeyedHashSetFromSeq(t *testing.T) {
 	assert.ElementsMatch(t, []member{first, {ID: 2, Name: "second"}}, slices.Collect(values.All()))
 }
 
+func TestKeyedHashSetFromCollection(t *testing.T) {
+	first := member{ID: 1, Name: "first"}
+	input := list.ArrayFrom([]member{first, {ID: 1, Name: "duplicate"}, {ID: 2}})
+	values := set.KeyedHashSetFromCollection(memberID, list.AsReadonly(input))
+	input.Clear()
+
+	assert.ElementsMatch(t, []member{first, {ID: 2}}, slices.Collect(values.All()))
+}
+
 func TestKeyedHashSet_FromMap(t *testing.T) {
 	first := member{ID: 1, Name: "first"}
 	input := map[int]member{1: first}
@@ -72,6 +82,9 @@ func TestKeyedHashSetConstructors_NilIdentityFunction(t *testing.T) {
 		"FromMap":  func() { set.KeyedHashSetFromMap[int, int](nil, nil) },
 		"CloneMap": func() { set.KeyedHashSetCloneMap[int, int](nil, nil) },
 		"FromSeq":  func() { set.KeyedHashSetFromSeq[int, int](nil, slices.Values([]int(nil))) },
+		"FromCollection": func() {
+			set.KeyedHashSetFromCollection[int, int](nil, nil)
+		},
 	}
 	for name, construct := range constructors {
 		t.Run(name, func(t *testing.T) {
@@ -85,7 +98,7 @@ func TestKeyedHashSet_FromMap_SymmetricDifferenceWithPreservesMap(t *testing.T) 
 	values := set.KeyedHashSetFromMap(memberID, input)
 
 	assert.Equal(t, 1, values.SymmetricDifferenceWith(
-		set.SourceFromSlice([]member{{ID: 1, Name: "inserted"}}),
+		set.KeyedHashSetFrom(memberID, []member{{ID: 1, Name: "inserted"}}),
 	))
 	assert.Equal(t, member{ID: 1, Name: "inserted"}, input[1])
 

@@ -242,6 +242,15 @@ array order are unspecified.
 
 Both implementations provide pure set algebra (`Clone`, `Union`,
 `Intersection`, `Difference`, and `SymmetricDifference`) as receiver methods.
+Algebra methods take operands of the receiver's concrete type. Use
+`HashSetFrom` or `KeyedHashSetFrom` for slices and the `FromSeq` variants for
+iterators. `HashSetFromCollection` and `KeyedHashSetFromCollection` accept
+`gollections.Collection[T]`, including readonly views, and use its length to
+reserve capacity. For inputs that only expose an iterator through `All()`,
+pass it to a `FromSeq` constructor. Generic callers specify the concrete set
+pointer as `S` in
+`Algebra[T, S]` and `InPlaceAlgebra[T, S]`.
+
 The package-level `Equal`, `IsSubset`, `IsProperSubset`, `IsSuperset`,
 `IsProperSuperset`, and `IsDisjoint` functions compare `Readonly` sets using Go
 equality. Their `...By` counterparts take a shared identity function for both

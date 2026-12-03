@@ -111,8 +111,8 @@ alias and constructor from the public package.
   without using a constructor. Types with invalid zero values must keep the
   constructor requirement explicit in both alias and package documentation.
 
-- Set algebra accepts `set.Source[T]` operands, requiring only sized iteration,
-  and interprets them under the receiver's identity policy. Keep pure
+- Set algebra accepts operands of the same concrete set type and interprets
+  them under the receiver's identity policy. Keep pure
   result-producing operations in `set.Algebra` and destructive receiver-reusing
   operations in `set.InPlaceAlgebra`; destructive methods report the number of
   receiver memberships changed and must support an operand that aliases the

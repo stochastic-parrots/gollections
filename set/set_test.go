@@ -28,12 +28,10 @@ func TestFactoriesImplementSet(t *testing.T) {
 	assert.IsType(t, (*set.KeyedHashSet[member, int])(nil), set.KeyedHashSetFromSeq(memberID, slices.Values([]member{{ID: 1}})))
 	var _ set.Set[int] = set.NewHashSet[int](0)
 	var _ set.Set[member] = set.NewKeyedHashSet(memberID, 0)
-	var _ set.Source[int] = set.NewHashSet[int](0)
-	var _ set.Source[member] = set.NewKeyedHashSet(memberID, 0)
 	var _ set.Algebra[int, *set.HashSet[int]] = set.NewHashSet[int](0)
 	var _ set.Algebra[member, *set.KeyedHashSet[member, int]] = set.NewKeyedHashSet(memberID, 0)
-	var _ set.InPlaceAlgebra[int] = set.NewHashSet[int](0)
-	var _ set.InPlaceAlgebra[member] = set.NewKeyedHashSet(memberID, 0)
+	var _ set.InPlaceAlgebra[int, *set.HashSet[int]] = set.NewHashSet[int](0)
+	var _ set.InPlaceAlgebra[member, *set.KeyedHashSet[member, int]] = set.NewKeyedHashSet(memberID, 0)
 }
 
 func TestConcreteZeroValues(t *testing.T) {
@@ -97,42 +95,6 @@ func TestAsReadonly(t *testing.T) {
 	})
 }
 
-func TestSourceFromSlice(t *testing.T) {
-	values := []int{1, 2}
-	source := set.SourceFromSlice(values)
-	values[1] = 3
-
-	assert.Equal(t, 2, source.Len())
-	assert.Equal(t, []int{1, 3}, slices.Collect(source.All()))
-}
-
-func TestSliceSource_Len(t *testing.T) {
-	var empty set.SliceSource[int]
-	assert.Zero(t, empty.Len())
-	assert.Equal(t, 3, set.SourceFromSlice([]int{1, 2, 2}).Len())
-}
-
-func TestSliceSource_All(t *testing.T) {
-	t.Run("FullIteration", func(t *testing.T) {
-		source := set.SourceFromSlice([]int{1, 2, 2})
-		assert.Equal(t, []int{1, 2, 2}, slices.Collect(source.All()))
-	})
-	t.Run("PartialIteration", func(t *testing.T) {
-		source := set.SourceFromSlice([]int{1, 2, 2})
-		count := 0
-		for value := range source.All() {
-			assert.Equal(t, 1, value)
-			count++
-			break
-		}
-		assert.Equal(t, 1, count)
-	})
-	t.Run("EmptySource", func(t *testing.T) {
-		var source set.SliceSource[int]
-		assert.Empty(t, slices.Collect(source.All()))
-	})
-}
-
 func TestConcreteZeroValue_SymmetricDifferenceWith(t *testing.T) {
 	var values set.HashSet[int]
 	other := set.HashSetFrom([]int{1})
@@ -141,38 +103,36 @@ func TestConcreteZeroValue_SymmetricDifferenceWith(t *testing.T) {
 	assert.True(t, values.Contains(1))
 }
 
-func TestInPlaceAlgebra_ReadonlyAlias(t *testing.T) {
+func TestInPlaceAlgebra_ReceiverAlias(t *testing.T) {
 	t.Run("HashSet", func(t *testing.T) {
 		values := set.HashSetFrom([]int{1, 2})
-		view := set.AsReadonly(values)
 
-		assert.Zero(t, values.UnionWith(view))
-		assert.Zero(t, values.IntersectWith(view))
-		assert.Zero(t, values.SymmetricDifferenceWith(view, view))
+		assert.Zero(t, values.UnionWith(values))
+		assert.Zero(t, values.IntersectWith(values))
+		assert.Zero(t, values.SymmetricDifferenceWith(values, values))
 		assert.ElementsMatch(t, []int{1, 2}, slices.Collect(values.All()))
 
-		assert.Equal(t, 2, values.SymmetricDifferenceWith(view))
+		assert.Equal(t, 2, values.SymmetricDifferenceWith(values))
 		assert.True(t, values.IsEmpty())
 
 		values.Add(1, 2)
-		assert.Equal(t, 2, values.DifferenceWith(view))
+		assert.Equal(t, 2, values.DifferenceWith(values))
 		assert.True(t, values.IsEmpty())
 	})
 
 	t.Run("KeyedHashSet", func(t *testing.T) {
 		values := set.KeyedHashSetFrom(memberID, []member{{ID: 1}, {ID: 2}})
-		view := set.AsReadonly(values)
 
-		assert.Zero(t, values.UnionWith(view))
-		assert.Zero(t, values.IntersectWith(view))
-		assert.Zero(t, values.SymmetricDifferenceWith(view, view))
+		assert.Zero(t, values.UnionWith(values))
+		assert.Zero(t, values.IntersectWith(values))
+		assert.Zero(t, values.SymmetricDifferenceWith(values, values))
 		assert.ElementsMatch(t, []member{{ID: 1}, {ID: 2}}, slices.Collect(values.All()))
 
-		assert.Equal(t, 2, values.SymmetricDifferenceWith(view))
+		assert.Equal(t, 2, values.SymmetricDifferenceWith(values))
 		assert.True(t, values.IsEmpty())
 
 		values.Add(member{ID: 1}, member{ID: 2})
-		assert.Equal(t, 2, values.DifferenceWith(view))
+		assert.Equal(t, 2, values.DifferenceWith(values))
 		assert.True(t, values.IsEmpty())
 	})
 }
