@@ -17,15 +17,6 @@ type WindowCounts struct {
 	Attempts uint64
 }
 
-// NewWindowBuckets creates a sequence of nonempty buckets for buffer benchmarks.
-func NewWindowBuckets(size int) []WindowCounts {
-	buckets := make([]WindowCounts, size)
-	for idx := range buckets {
-		buckets[idx].Attempts = uint64(idx + 1)
-	}
-	return buckets
-}
-
 // NewWindowOutcomes generates a reproducible sequence of failure flags.
 func NewWindowOutcomes(size int) []bool {
 	random := rand.New(rand.NewPCG(1, 2))
