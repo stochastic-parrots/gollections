@@ -25,7 +25,7 @@ The module uses Go's standard iterator APIs and targets Go 1.24+.
 | `list`        | `ArrayList`, `LinkedList`                                                 | Indexed, ordered sequences with forward/backward traversal       |
 | `sortedlist`  | `ArraySortedList`                                                         | Sorted sequences that allow duplicate values                     |
 | `deque`       | `ArrayDeque`, `LinkedDeque`                                               | Fast insertion and removal at both ends                          |
-| `ring`        | `ArrayRing`                                                               | Bounded histories with eviction of the oldest value             |
+| `ring`        | `ArrayRing`                                                               | Fixed-size sliding windows with oldest-value eviction            |
 | `set`         | `HashSet`, `KeyedHashSet`                                                 | Unique values using Go equality or a derived identity key        |
 | `heap`        | `BinaryHeap`                                                              | Priority queue behavior with min, max, or custom ordering        |
 | `prioritymap` | `BinaryHeapPriorityMap`, `PairingHeapPriorityMap`, `RadixHeapPriorityMap` | Keyed priority queues, including monotone integer workloads      |
@@ -219,8 +219,17 @@ add a tie-breaker to the comparator when that order matters.
 - `LinkedDeque`: use when growth is unpredictable or when avoiding backing
   array reallocations matters more than memory locality.
 
-Deques are the right fit for queue, stack, sliding-window, worklist, and small
-scheduling-buffer patterns.
+Deques support queue, stack, worklist, and scheduling-buffer patterns. Their
+insertion and removal methods operate at both ends, and array deques grow as
+needed.
+
+## Choosing a ring
+
+Use `ring.ArrayRing` for a fixed-size sliding window or recent history when
+each insertion into a full window should return the oldest value. `Overwrite`
+updates the newest value in place, and `Truncate` retains the newest values.
+Use a deque when the workload needs insertion and removal at both ends or a
+window that can grow.
 
 ## Choosing a set
 
