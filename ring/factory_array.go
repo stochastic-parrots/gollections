@@ -16,19 +16,23 @@ var _ Ring[int] = (*ArrayRing[int])(nil)
 //
 // Performance Summary (Time Complexity):
 //
-//	Operation            Time Complexity
-//	------------------   ---------------
-//	IsEmpty()            O(1)
-//	Len()                O(1)
-//	All()                O(N)
-//	Enumerate()          O(N)
-//	Cap()                O(1)
-//	Back()               O(1)
-//	Push(value)          O(1)
-//	ReplaceBack(value)   O(1)
-//	Clear()              O(N)
-//	MarshalJSON()        O(N)
-//	String()             O(1)
+//	Operation              Time Complexity
+//	--------------------   ---------------
+//	IsEmpty()              O(1)
+//	IsFull()               O(1)
+//	Len()                  O(1)
+//	All()                  O(N)
+//	Enumerate()            O(N)
+//	Cap()                  O(1)
+//	Oldest()               O(1)
+//	Newest()               O(1)
+//	At(idx)                O(1)
+//	Push(value)            O(1)
+//	ReplaceNewest(value)   O(1)
+//	Truncate(n)            O(N)
+//	Clear()                O(N)
+//	MarshalJSON()          O(N)
+//	String()               O(1)
 //
 // Complexity: O(capacity).
 func NewArray[T any](capacity int) *ArrayRing[T] { return ring.NewArrayRing[T](capacity) }

@@ -66,32 +66,32 @@ func TestArrayRing_Push(t *testing.T) {
 	assert.Equal(t, []int{5}, slices.Collect(buffer.All()))
 }
 
-func TestArrayRing_Back(t *testing.T) {
+func TestArrayRing_Newest(t *testing.T) {
 	buffer := NewArrayRing[int](2)
-	value, ok := buffer.Back()
+	value, ok := buffer.Newest()
 	assert.Zero(t, value)
 	assert.False(t, ok)
 
 	for _, want := range []int{1, 0, 3} {
 		buffer.Push(want)
-		value, ok := buffer.Back()
+		value, ok := buffer.Newest()
 		assert.Equal(t, want, value)
 		assert.True(t, ok)
 	}
 }
 
-func TestArrayRing_ReplaceBack(t *testing.T) {
+func TestArrayRing_ReplaceNewest(t *testing.T) {
 	buffer := NewArrayRing[int](2)
-	assert.False(t, buffer.ReplaceBack(9))
+	assert.False(t, buffer.ReplaceNewest(9))
 	buffer.Push(1)
 	buffer.Push(2)
-	assert.True(t, buffer.ReplaceBack(3))
+	assert.True(t, buffer.ReplaceNewest(3))
 	assert.Equal(t, []int{1, 3}, slices.Collect(buffer.All()))
 
 	evicted, overwritten := buffer.Push(4)
 	assert.Equal(t, 1, evicted)
 	assert.True(t, overwritten)
-	assert.True(t, buffer.ReplaceBack(5))
+	assert.True(t, buffer.ReplaceNewest(5))
 	assert.Equal(t, []int{3, 5}, slices.Collect(buffer.All()))
 }
 
@@ -209,4 +209,91 @@ func TestArrayRing_MarshalJSON(t *testing.T) {
 	data, err = json.Marshal(buffer)
 	assert.NoError(t, err)
 	assert.JSONEq(t, "[]", string(data))
+}
+
+func TestArrayRing_IsFull(t *testing.T) {
+	var zero ArrayRing[int]
+	assert.True(t, zero.IsFull())
+	buffer := NewArrayRing[int](2)
+	assert.False(t, buffer.IsFull())
+	buffer.Push(1)
+	assert.False(t, buffer.IsFull())
+	buffer.Push(2)
+	assert.True(t, buffer.IsFull())
+	buffer.Truncate(1)
+	assert.False(t, buffer.IsFull())
+}
+
+func TestArrayRing_Oldest(t *testing.T) {
+	buffer := NewArrayRing[int](2)
+	value, ok := buffer.Oldest()
+	assert.Zero(t, value)
+	assert.False(t, ok)
+	buffer.Push(1)
+	value, ok = buffer.Oldest()
+	assert.Equal(t, 1, value)
+	assert.True(t, ok)
+	buffer.Push(2)
+	buffer.Push(3)
+	value, ok = buffer.Oldest()
+	assert.Equal(t, 2, value)
+	assert.True(t, ok)
+}
+
+func TestArrayRing_At(t *testing.T) {
+	buffer := NewArrayRing[int](3)
+	for _, value := range []int{1, 2, 3, 4, 5} {
+		buffer.Push(value)
+	}
+	for idx, want := range []int{3, 4, 5} {
+		value, ok := buffer.At(idx)
+		assert.True(t, ok)
+		assert.Equal(t, want, value)
+	}
+	for _, idx := range []int{-1, 3} {
+		value, ok := buffer.At(idx)
+		assert.Zero(t, value)
+		assert.False(t, ok)
+	}
+	buffer.Truncate(2)
+	value, ok := buffer.At(0)
+	assert.True(t, ok)
+	assert.Equal(t, 4, value)
+}
+
+func TestArrayRing_Truncate(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		values []int
+		n      int
+		want   []int
+	}{
+		{"Partial", []int{1, 2}, 1, []int{2}},
+		{"Full", []int{1, 2, 3}, 2, []int{2, 3}},
+		{"Wrapped", []int{1, 2, 3, 4, 5}, 2, []int{4, 5}},
+		{"Unchanged", []int{1, 2}, 3, []int{1, 2}},
+		{"Zero", []int{1, 2, 3}, 0, nil},
+		{"Negative", []int{1}, -1, nil},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			buffer := NewArrayRing[int](3)
+			for _, value := range test.values {
+				buffer.Push(value)
+			}
+			buffer.Truncate(test.n)
+			assert.Equal(t, test.want, slices.Collect(buffer.All()))
+			assert.Equal(t, 3, buffer.Cap())
+			buffer.Push(9)
+			assert.Equal(t, 9, buffer.data[buffer.newestIndex()])
+		})
+	}
+	t.Run("ReleaseReferences", func(t *testing.T) {
+		buffer := NewArrayRing[*int](3)
+		for i := range 5 {
+			buffer.Push(&i)
+		}
+		buffer.Truncate(1)
+		assert.Nil(t, buffer.data[1])
+		assert.Nil(t, buffer.data[2])
+	})
 }

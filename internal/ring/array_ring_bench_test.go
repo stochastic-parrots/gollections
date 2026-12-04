@@ -35,23 +35,23 @@ func BenchmarkArrayRing_Push(b *testing.B) {
 	}
 }
 
-func BenchmarkArrayRing_Back(b *testing.B) {
+func BenchmarkArrayRing_Newest(b *testing.B) {
 	buffer := NewArrayRing[int](100)
 	buffer.Push(1)
 
 	b.ReportAllocs()
 	for b.Loop() {
-		_, _ = buffer.Back()
+		_, _ = buffer.Newest()
 	}
 }
 
-func BenchmarkArrayRing_ReplaceBack(b *testing.B) {
+func BenchmarkArrayRing_ReplaceNewest(b *testing.B) {
 	buffer := NewArrayRing[int](100)
 	buffer.Push(1)
 
 	b.ReportAllocs()
 	for b.Loop() {
-		_ = buffer.ReplaceBack(2)
+		_ = buffer.ReplaceNewest(2)
 	}
 }
 

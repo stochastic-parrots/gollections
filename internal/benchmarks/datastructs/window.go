@@ -29,8 +29,8 @@ func NewRingWindow[T any](capacity int) *RingWindow[T] {
 
 // UpdateBack applies update to the newest value when present.
 func (w *RingWindow[T]) UpdateBack(update func(T) T) {
-	if value, ok := w.Back(); ok {
-		w.ReplaceBack(update(value))
+	if value, ok := w.Newest(); ok {
+		w.ReplaceNewest(update(value))
 	}
 }
 

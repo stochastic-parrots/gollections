@@ -5,8 +5,12 @@
 //
 // Construct an [ArrayRing] with [NewArray] before inserting values. The zero
 // value has length and capacity zero. It supports queries, iteration,
-// ReplaceBack, and Clear, while Push panics. An initialized ring owns its
+// ReplaceNewest, Truncate, and Clear, while Push panics. An initialized ring owns its
 // storage. Pass it by pointer. Values are stored using Go assignment semantics.
+//
+// Oldest, Newest, and At inspect values in insertion order. Truncate keeps
+// the most recently inserted values. IsFull reports Len() == Cap(), including
+// for the zero value.
 //
 // All and Enumerate traverse from oldest to newest. Enumerate numbers values
 // from zero. Iterators observe the ring when iteration begins. Callers must

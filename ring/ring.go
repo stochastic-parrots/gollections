@@ -15,8 +15,18 @@ type Readonly[T any] interface {
 	// Cap returns the maximum number of values the ring can retain.
 	Cap() int
 
-	// Back returns the newest value, or the zero value of T and false when empty.
-	Back() (T, bool)
+	// IsFull reports whether Len equals Cap, including at zero capacity.
+	IsFull() bool
+
+	// Oldest returns the oldest value, or zero and false when empty.
+	Oldest() (T, bool)
+
+	// At returns the value at the logical position idx, or zero and false
+	// when idx is outside [0, Len). Position zero is the oldest value.
+	At(idx int) (T, bool)
+
+	// Newest returns the newest value, or the zero value of T and false when empty.
+	Newest() (T, bool)
 }
 
 // Ring defines a fixed-capacity buffer that retains values in insertion order.
@@ -28,8 +38,13 @@ type Ring[T any] interface {
 	// Push panics when the ring has zero capacity.
 	Push(value T) (evicted T, overwritten bool)
 
-	// ReplaceBack replaces the newest value in place and reports whether it existed.
-	ReplaceBack(value T) bool
+	// ReplaceNewest replaces the newest value without changing order or length.
+	// It returns false if the ring is empty.
+	ReplaceNewest(value T) bool
+
+	// Truncate retains at most n newest values. If n is nonpositive,
+	// it removes all values.
+	Truncate(n int)
 
 	// Clear removes all values and preserves capacity for reuse.
 	Clear()
@@ -50,9 +65,15 @@ type readonly[T any] struct {
 	inner Ring[T]
 }
 
+func (w readonly[T]) IsFull() bool { return w.inner.IsFull() }
+
+func (w readonly[T]) Oldest() (T, bool) { return w.inner.Oldest() }
+
+func (w readonly[T]) At(idx int) (T, bool) { return w.inner.At(idx) }
+
 func (w readonly[T]) Cap() int { return w.inner.Cap() }
 
-func (w readonly[T]) Back() (T, bool) { return w.inner.Back() }
+func (w readonly[T]) Newest() (T, bool) { return w.inner.Newest() }
 
 func (w readonly[T]) IsEmpty() bool { return w.inner.IsEmpty() }
 
