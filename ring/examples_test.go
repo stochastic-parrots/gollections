@@ -26,7 +26,7 @@ func ExampleArrayRing_Push() {
 	// 0
 }
 
-func ExampleArrayRing_ReplaceNewest() {
+func ExampleArrayRing_Overwrite() {
 	type bucket struct {
 		failures uint64
 		attempts uint64
@@ -38,7 +38,7 @@ func ExampleArrayRing_ReplaceNewest() {
 
 	if current, ok := buckets.Newest(); ok {
 		current.attempts++
-		buckets.ReplaceNewest(current)
+		buckets.Overwrite(current)
 	}
 
 	fmt.Println(slices.Collect(buckets.All()))

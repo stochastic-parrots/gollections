@@ -92,8 +92,8 @@ func (ring *ArrayRing[T]) Newest() (value T, ok bool) {
 	return ring.data[ring.newestIndex()], true
 }
 
-// ReplaceNewest replaces the newest value and reports whether it existed.
-func (ring *ArrayRing[T]) ReplaceNewest(value T) bool {
+// Overwrite replaces the newest value and reports whether it existed.
+func (ring *ArrayRing[T]) Overwrite(value T) bool {
 	if ring.count == 0 {
 		return false
 	}

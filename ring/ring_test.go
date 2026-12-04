@@ -34,7 +34,7 @@ func TestArrayRing_ZeroValue(t *testing.T) {
 	value, ok := buffer.Newest()
 	assert.Zero(t, value)
 	assert.False(t, ok)
-	assert.False(t, buffer.ReplaceNewest(1))
+	assert.False(t, buffer.Overwrite(1))
 	assert.Empty(t, slices.Collect(buffer.All()))
 	buffer.Enumerate()(func(int, int) bool {
 		t.Error("Enumerate yielded a value from a zero-value ring")

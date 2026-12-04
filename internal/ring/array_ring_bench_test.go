@@ -45,13 +45,13 @@ func BenchmarkArrayRing_Newest(b *testing.B) {
 	}
 }
 
-func BenchmarkArrayRing_ReplaceNewest(b *testing.B) {
+func BenchmarkArrayRing_Overwrite(b *testing.B) {
 	buffer := NewArrayRing[int](100)
 	buffer.Push(1)
 
 	b.ReportAllocs()
 	for b.Loop() {
-		_ = buffer.ReplaceNewest(2)
+		_ = buffer.Overwrite(2)
 	}
 }
 

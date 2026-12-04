@@ -80,18 +80,18 @@ func TestArrayRing_Newest(t *testing.T) {
 	}
 }
 
-func TestArrayRing_ReplaceNewest(t *testing.T) {
+func TestArrayRing_Overwrite(t *testing.T) {
 	buffer := NewArrayRing[int](2)
-	assert.False(t, buffer.ReplaceNewest(9))
+	assert.False(t, buffer.Overwrite(9))
 	buffer.Push(1)
 	buffer.Push(2)
-	assert.True(t, buffer.ReplaceNewest(3))
+	assert.True(t, buffer.Overwrite(3))
 	assert.Equal(t, []int{1, 3}, slices.Collect(buffer.All()))
 
 	evicted, overwritten := buffer.Push(4)
 	assert.Equal(t, 1, evicted)
 	assert.True(t, overwritten)
-	assert.True(t, buffer.ReplaceNewest(5))
+	assert.True(t, buffer.Overwrite(5))
 	assert.Equal(t, []int{3, 5}, slices.Collect(buffer.All()))
 }
 

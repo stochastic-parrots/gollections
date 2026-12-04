@@ -38,9 +38,9 @@ type Ring[T any] interface {
 	// Push panics when the ring has zero capacity.
 	Push(value T) (evicted T, overwritten bool)
 
-	// ReplaceNewest replaces the newest value without changing order or length.
+	// Overwrite replaces the newest value without changing order or length.
 	// It returns false if the ring is empty.
-	ReplaceNewest(value T) bool
+	Overwrite(value T) bool
 
 	// Truncate retains at most n newest values. If n is nonpositive,
 	// it removes all values.
