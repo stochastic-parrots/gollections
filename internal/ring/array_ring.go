@@ -130,7 +130,7 @@ func (ring *ArrayRing[T]) runs() (first, second []T) {
 	return ring.data[:ring.count], nil
 }
 
-// Format formats values in insertion order, with a fixed display limit.
+// Format formats values in insertion order, with a fixed display limit.\n//\n// Complexity: O(1).
 func (ring *ArrayRing[T]) Format(state fmt.State, verb rune) {
 	collection.Format(state, verb, ring, len(ring.data))
 }

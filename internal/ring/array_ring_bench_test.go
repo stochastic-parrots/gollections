@@ -77,16 +77,26 @@ func BenchmarkArrayRing_Clear(b *testing.B) {
 		for _, size := range []int{capacity / 2, capacity} {
 			b.Run(fmt.Sprintf("Cap=%d/Len=%d", capacity, size), func(b *testing.B) {
 				b.StopTimer()
-				buffer := NewArrayRing[*int](capacity)
+				const batchSize = 1024
+				buffers := make([]*ArrayRing[*int], min(batchSize, b.N))
 				value := 1
+				for idx := range buffers {
+					buffers[idx] = NewArrayRing[*int](capacity)
+				}
 				b.ReportAllocs()
-				for range b.N {
-					for range size {
-						buffer.Push(&value)
+				for remaining := b.N; remaining > 0; {
+					batch := buffers[:min(remaining, len(buffers))]
+					for _, buffer := range batch {
+						for range size {
+							buffer.Push(&value)
+						}
 					}
 					b.StartTimer()
-					buffer.Clear()
+					for _, buffer := range batch {
+						buffer.Clear()
+					}
 					b.StopTimer()
+					remaining -= len(batch)
 				}
 			})
 		}
