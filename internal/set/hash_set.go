@@ -3,6 +3,7 @@ package set
 import (
 	"iter"
 	"maps"
+	"slices"
 
 	"github.com/stochastic-parrots/gollections/internal/shared/collection"
 )
@@ -31,126 +32,6 @@ func NewHashSetFromSeq[T comparable](seq iter.Seq[T]) *HashSet[T] {
 		set.Add(value)
 	}
 	return set
-}
-
-// NewHashSetIntersection builds the intersection of sources while starting
-// with the shortest source.
-func NewHashSetIntersection[T comparable](
-	sources ...Source[T],
-) *HashSet[T] {
-	if len(sources) == 0 {
-		return NewHashSet[T](0)
-	}
-	for _, source := range sources {
-		if source.Len() == 0 {
-			return NewHashSet[T](0)
-		}
-	}
-
-	first := smallestSource(sources)
-	if len(sources) > 1 {
-		allHashSets := true
-		for _, source := range sources {
-			if _, ok := source.(*HashSet[T]); !ok {
-				allHashSets = false
-				break
-			}
-		}
-		if allHashSets {
-			candidate := sources[first].(*HashSet[T])
-			matches := 0
-			for value := range candidate.values {
-				if hashSourcesContain(sources, value) {
-					matches++
-				}
-			}
-			result := NewHashSet[T](matches)
-			for value := range candidate.values {
-				if hashSourcesContain(sources, value) {
-					result.values[value] = struct{}{}
-				}
-			}
-			return result
-		}
-	}
-
-	var result *HashSet[T]
-	if sourceSet, ok := sources[first].(*HashSet[T]); ok {
-		result = sourceSet.Clone()
-	} else {
-		result = NewHashSet[T](sources[first].Len())
-		result.unionWithSource(sources[first])
-	}
-	for idx, source := range sources {
-		if idx != first {
-			result.intersectWith(source)
-		}
-		if len(result.values) == 0 {
-			break
-		}
-	}
-	return result
-}
-
-// NewHashSetDifference builds the difference of sources directly in the
-// returned set while preserving values from the first source.
-func NewHashSetDifference[T comparable](
-	sources ...Source[T],
-) *HashSet[T] {
-	if len(sources) == 0 {
-		return NewHashSet[T](0)
-	}
-
-	var result *HashSet[T]
-	if sourceSet, ok := sources[0].(*HashSet[T]); ok {
-		result = sourceSet.Clone()
-	} else {
-		result = NewHashSet[T](sources[0].Len())
-		result.unionWithSource(sources[0])
-	}
-	for _, source := range sources[1:] {
-		if sourceSet, ok := source.(*HashSet[T]); ok {
-			if len(sourceSet.values) < len(result.values) {
-				for value := range sourceSet.values {
-					delete(result.values, value)
-				}
-			} else {
-				for value := range result.values {
-					if _, exists := sourceSet.values[value]; exists {
-						delete(result.values, value)
-					}
-				}
-			}
-		} else {
-			for value := range source.All() {
-				delete(result.values, value)
-			}
-		}
-		if len(result.values) == 0 {
-			break
-		}
-	}
-	return result
-}
-
-// NewHashSetSymmetricDifference builds the symmetric difference of sources
-// directly in the returned set.
-func NewHashSetSymmetricDifference[T comparable](
-	sources ...Source[T],
-) *HashSet[T] {
-	if len(sources) == 0 {
-		return NewHashSet[T](0)
-	}
-
-	var result *HashSet[T]
-	if sourceSet, ok := sources[0].(*HashSet[T]); ok {
-		result = sourceSet.Clone()
-	} else {
-		result = NewHashSet[T](sources[0].Len())
-		result.unionWithSource(sources[0])
-	}
-	toggleHashSources(result, sources[1:])
-	return result
 }
 
 // Len returns the number of values in the set.
@@ -221,21 +102,18 @@ func (set *HashSet[T]) Clone() *HashSet[T] {
 // other operand. The receiver is not modified.
 //
 // Complexity: O(N + sum of operand lengths) on average.
-func (set *HashSet[T]) Union(others ...Source[T]) *HashSet[T] {
-	if len(others) == 1 {
-		if otherSet, ok := others[0].(*HashSet[T]); ok && otherSet == set {
-			return set.Clone()
-		}
+func (set *HashSet[T]) Union(others ...*HashSet[T]) *HashSet[T] {
+	if len(others) == 1 && others[0] == set {
+		return set.Clone()
 	}
 
-	// Reserve for the receiver and one largest source; summing overlaps can
-	// allocate far more map storage than the union needs.
-	capacity := len(set.values)
-	largestSource := 0
+	// Reserve for the receiver and the largest operand. Overlapping operands
+	// can make the sum of all lengths much larger than the union.
+	largest := 0
 	for _, other := range others {
-		largestSource = max(largestSource, other.Len())
+		largest = max(largest, other.Len())
 	}
-	result := NewHashSet[T](capacity + largestSource)
+	result := NewHashSet[T](set.Len() + largest)
 	maps.Copy(result.values, set.values)
 	result.UnionWith(others...)
 	return result
@@ -245,86 +123,45 @@ func (set *HashSet[T]) Union(others ...Source[T]) *HashSet[T] {
 // every other operand. The receiver is not modified.
 //
 // Complexity: O(N * len(others) + sum of operand lengths) on average.
-func (set *HashSet[T]) Intersection(others ...Source[T]) *HashSet[T] {
-	if len(others) == 0 {
+func (set *HashSet[T]) Intersection(others ...*HashSet[T]) *HashSet[T] {
+	if len(others) == 0 || len(others) == 1 && others[0] == set {
 		return set.Clone()
 	}
-	if len(others) == 1 {
-		if otherSet, ok := others[0].(*HashSet[T]); ok && otherSet == set {
-			return set.Clone()
-		}
-	}
-	if len(set.values) == 0 {
+	if set.IsEmpty() {
 		return NewHashSet[T](0)
 	}
+
+	candidate := set
 	for _, other := range others {
-		if other.Len() == 0 {
+		if other.IsEmpty() {
 			return NewHashSet[T](0)
 		}
+		if other.Len() < candidate.Len() {
+			candidate = other
+		}
 	}
-
-	if len(others) > 1 {
-		allHashSets := true
-		candidate := set
+	contains := func(value T) bool {
+		if candidate != set && !set.Contains(value) {
+			return false
+		}
 		for _, other := range others {
-			otherSet, ok := other.(*HashSet[T])
-			if !ok {
-				allHashSets = false
-				break
-			}
-			if len(otherSet.values) < len(candidate.values) {
-				candidate = otherSet
+			if other != candidate && !other.Contains(value) {
+				return false
 			}
 		}
-		if allHashSets {
-			matches := 0
-			for value := range candidate.values {
-				if _, exists := set.values[value]; exists &&
-					hashSourcesContain(others, value) {
-					matches++
-				}
-			}
-			result := NewHashSet[T](matches)
-			for value := range candidate.values {
-				if _, exists := set.values[value]; exists &&
-					hashSourcesContain(others, value) {
-					result.values[value] = struct{}{}
-				}
-			}
-			return result
-		}
+		return true
 	}
-
-	filterIdx := smallestSource(others)
-	var filter map[T]struct{}
-	if filterSet, ok := others[filterIdx].(*HashSet[T]); ok {
-		filter = filterSet.values
-	} else {
-		filter = collectHashMatches(others[filterIdx], set.values)
-	}
-	candidates, membership := set.values, filter
-	if len(candidates) > len(membership) {
-		candidates, membership = membership, candidates
-	}
+	// Count first to size the result even when overlap is small.
 	matches := 0
-	for value := range candidates {
-		if _, exists := membership[value]; exists {
+	for value := range candidate.values {
+		if contains(value) {
 			matches++
 		}
 	}
 	result := NewHashSet[T](matches)
-	for value := range candidates {
-		if _, exists := membership[value]; exists {
+	for value := range candidate.values {
+		if contains(value) {
 			result.values[value] = struct{}{}
-		}
-	}
-
-	for idx, other := range others {
-		if idx != filterIdx {
-			result.intersectWith(other)
-		}
-		if len(result.values) == 0 {
-			break
 		}
 	}
 	return result
@@ -334,87 +171,32 @@ func (set *HashSet[T]) Intersection(others ...Source[T]) *HashSet[T] {
 // other operand. The receiver is not modified.
 //
 // Complexity: O(N * len(others) + sum of operand lengths) on average.
-func (set *HashSet[T]) Difference(others ...Source[T]) *HashSet[T] {
+func (set *HashSet[T]) Difference(others ...*HashSet[T]) *HashSet[T] {
 	if len(others) == 0 {
 		return set.Clone()
 	}
-	for _, other := range others {
-		if otherSet, ok := other.(*HashSet[T]); ok && otherSet == set {
-			return NewHashSet[T](0)
-		}
+	if slices.Contains(others, set) {
+		return NewHashSet[T](0)
 	}
 
-	allHashSets := true
-	for _, other := range others {
-		if _, ok := other.(*HashSet[T]); !ok {
-			allHashSets = false
-			break
+	excluded := func(value T) bool {
+		for _, other := range others {
+			if other.Contains(value) {
+				return true
+			}
 		}
+		return false
 	}
-	if allHashSets {
-		survivors := 0
-		for value := range set.values {
-			excluded := false
-			for _, other := range others {
-				otherSet := other.(*HashSet[T])
-				if _, exists := otherSet.values[value]; exists {
-					excluded = true
-					break
-				}
-			}
-			if !excluded {
-				survivors++
-			}
-		}
-
-		result := NewHashSet[T](survivors)
-		for value := range set.values {
-			excluded := false
-			for _, other := range others {
-				otherSet := other.(*HashSet[T])
-				if _, exists := otherSet.values[value]; exists {
-					excluded = true
-					break
-				}
-			}
-			if !excluded {
-				result.values[value] = struct{}{}
-			}
-		}
-		return result
-	}
-
-	excluded := make(map[T]struct{})
-	for _, other := range others {
-		if otherSet, ok := other.(*HashSet[T]); ok {
-			if len(otherSet.values) < len(set.values) {
-				for value := range otherSet.values {
-					if _, exists := set.values[value]; exists {
-						excluded[value] = struct{}{}
-					}
-				}
-			} else {
-				for value := range set.values {
-					if _, exists := otherSet.values[value]; exists {
-						excluded[value] = struct{}{}
-					}
-				}
-			}
-		} else {
-			for value := range other.All() {
-				if _, exists := set.values[value]; exists {
-					excluded[value] = struct{}{}
-				}
-			}
-		}
-		if len(excluded) == len(set.values) {
-			return NewHashSet[T](0)
-		}
-	}
-
-	result := NewHashSet[T](len(set.values) - len(excluded))
+	// Size the result by the number of survivors.
+	survivors := 0
 	for value := range set.values {
-		if _, removed := excluded[value]; !removed {
+		if !excluded(value) {
+			survivors++
+		}
+	}
+	result := NewHashSet[T](survivors)
+	for value := range set.values {
+		if !excluded(value) {
 			result.values[value] = struct{}{}
 		}
 	}
@@ -425,159 +207,67 @@ func (set *HashSet[T]) Difference(others ...Source[T]) *HashSet[T] {
 // number of the receiver and other operands. The receiver is not modified.
 //
 // Complexity: O(N + sum of operand lengths) on average.
-func (set *HashSet[T]) SymmetricDifference(
-	others ...Source[T],
-) *HashSet[T] {
-	if len(others) == 1 {
-		if otherSet, ok := others[0].(*HashSet[T]); ok && otherSet == set {
-			return NewHashSet[T](0)
-		}
+func (set *HashSet[T]) SymmetricDifference(others ...*HashSet[T]) *HashSet[T] {
+	if len(others) == 1 && others[0] == set {
+		return NewHashSet[T](0)
 	}
 	result := set.Clone()
-	toggleHashSources(result, others)
+	for _, other := range others {
+		result.SymmetricDifferenceWith(other)
+	}
 	return result
 }
 
 // Equal returns true if the receiver and other contain the same values.
 //
 // Complexity: O(N + other.Len()) on average.
-func (set *HashSet[T]) Equal(other Source[T]) bool {
-	if len(set.values) > other.Len() {
-		return false
-	}
-	if otherSet, ok := other.(*HashSet[T]); ok {
-		if otherSet == set {
-			return true
-		}
-		return len(set.values) == len(otherSet.values) &&
-			containsAll(set.values, otherSet.values)
-	}
-	matched := make(map[T]struct{}, min(len(set.values), other.Len()))
-	for value := range other.All() {
-		if _, exists := set.values[value]; !exists {
-			return false
-		}
-		matched[value] = struct{}{}
-	}
-	return len(matched) == len(set.values)
+func (set *HashSet[T]) Equal(other *HashSet[T]) bool {
+	return set == other || set.Len() == other.Len() && containsAll(set.values, other.values)
 }
 
 // IsSubset returns true if every receiver value is present in other.
 //
 // Complexity: O(N + other.Len()) on average.
-func (set *HashSet[T]) IsSubset(other Source[T]) bool {
-	if len(set.values) > other.Len() {
-		return false
-	}
-	if otherSet, ok := other.(*HashSet[T]); ok {
-		if otherSet == set {
-			return true
-		}
-		return len(set.values) <= len(otherSet.values) &&
-			containsAll(set.values, otherSet.values)
-	}
-	matched := make(map[T]struct{}, min(len(set.values), other.Len()))
-	for value := range other.All() {
-		if _, exists := set.values[value]; exists {
-			matched[value] = struct{}{}
-			if len(matched) == len(set.values) {
-				return true
-			}
-		}
-	}
-	return len(matched) == len(set.values)
+func (set *HashSet[T]) IsSubset(other *HashSet[T]) bool {
+	return set == other || set.Len() <= other.Len() && containsAll(set.values, other.values)
 }
 
 // IsProperSubset returns true if the receiver is a subset of other and the two
 // operands are not equal.
 //
 // Complexity: O(N + other.Len()) on average.
-func (set *HashSet[T]) IsProperSubset(other Source[T]) bool {
-	if len(set.values) >= other.Len() {
-		return false
-	}
-	if otherSet, ok := other.(*HashSet[T]); ok {
-		return len(set.values) < len(otherSet.values) &&
-			containsAll(set.values, otherSet.values)
-	}
-	matched := make(map[T]struct{}, min(len(set.values), other.Len()))
-	hasExtra := false
-	for value := range other.All() {
-		if _, exists := set.values[value]; exists {
-			matched[value] = struct{}{}
-		} else {
-			hasExtra = true
-		}
-		if hasExtra && len(matched) == len(set.values) {
-			return true
-		}
-	}
-	return hasExtra && len(matched) == len(set.values)
+func (set *HashSet[T]) IsProperSubset(other *HashSet[T]) bool {
+	return set.Len() < other.Len() && containsAll(set.values, other.values)
 }
 
 // IsSuperset returns true if every identity in other is present in the
 // receiver.
 //
 // Complexity: O(other.Len()) on average.
-func (set *HashSet[T]) IsSuperset(other Source[T]) bool {
-	if otherSet, ok := other.(*HashSet[T]); ok {
-		if otherSet == set {
-			return true
-		}
-		return len(set.values) >= len(otherSet.values) &&
-			containsAll(otherSet.values, set.values)
-	}
-	for value := range other.All() {
-		if !set.Contains(value) {
-			return false
-		}
-	}
-	return true
+func (set *HashSet[T]) IsSuperset(other *HashSet[T]) bool {
+	return set == other || set.Len() >= other.Len() && containsAll(other.values, set.values)
 }
 
 // IsProperSuperset returns true if the receiver is a superset of other and the
 // two operands are not equal.
 //
 // Complexity: O(N + other.Len()) on average.
-func (set *HashSet[T]) IsProperSuperset(other Source[T]) bool {
-	if otherSet, ok := other.(*HashSet[T]); ok {
-		return len(set.values) > len(otherSet.values) &&
-			containsAll(otherSet.values, set.values)
-	}
-	matched := make(map[T]struct{}, min(len(set.values), other.Len()))
-	for value := range other.All() {
-		if _, exists := set.values[value]; !exists {
-			return false
-		}
-		matched[value] = struct{}{}
-		if len(matched) == len(set.values) {
-			return false
-		}
-	}
-	return len(matched) < len(set.values)
+func (set *HashSet[T]) IsProperSuperset(other *HashSet[T]) bool {
+	return set.Len() > other.Len() && containsAll(other.values, set.values)
 }
 
 // IsDisjoint returns true if the receiver and other share no value.
 //
 // Complexity: O(other.Len()) on average.
-func (set *HashSet[T]) IsDisjoint(other Source[T]) bool {
-	if otherSet, ok := other.(*HashSet[T]); ok {
-		if otherSet == set {
-			return len(set.values) == 0
-		}
-		left, right := set.values, otherSet.values
-		if len(left) > len(right) {
-			left, right = right, left
-		}
-		for value := range left {
-			if _, exists := right[value]; exists {
-				return false
-			}
-		}
-		return true
+func (set *HashSet[T]) IsDisjoint(other *HashSet[T]) bool {
+	if set == other {
+		return set.IsEmpty()
 	}
-	for value := range other.All() {
-		if set.Contains(value) {
+	if set.Len() > other.Len() {
+		set, other = other, set
+	}
+	for value := range set.values {
+		if other.Contains(value) {
 			return false
 		}
 	}
@@ -587,31 +277,21 @@ func (set *HashSet[T]) IsDisjoint(other Source[T]) bool {
 // UnionWith adds identities from every operand and returns how many were added.
 //
 // Complexity: O(sum of operand lengths) on average.
-func (set *HashSet[T]) UnionWith(others ...Source[T]) (added int) {
+func (set *HashSet[T]) UnionWith(others ...*HashSet[T]) (added int) {
 	for _, other := range others {
-		if otherSet, ok := other.(*HashSet[T]); ok {
-			if otherSet == set {
-				continue
-			}
-			if len(set.values) == 0 {
-				if set.values == nil {
-					set.values = make(map[T]struct{}, len(otherSet.values))
-				}
-				maps.Copy(set.values, otherSet.values)
-				added += len(otherSet.values)
-				continue
-			}
-			for value := range otherSet.values {
-				if set.Add(value) > 0 {
-					added++
-				}
-			}
+		if other == set || other.IsEmpty() {
 			continue
 		}
-		for value := range other.All() {
-			if set.Add(value) > 0 {
-				added++
+		if set.IsEmpty() {
+			if set.values == nil {
+				set.values = make(map[T]struct{}, other.Len())
 			}
+			maps.Copy(set.values, other.values)
+			added += other.Len()
+			continue
+		}
+		for value := range other.values {
+			added += set.Add(value)
 		}
 	}
 	return added
@@ -621,214 +301,103 @@ func (set *HashSet[T]) UnionWith(others ...Source[T]) (added int) {
 // returns how many were removed.
 //
 // Complexity: O(N * len(others) + sum of operand lengths) on average.
-func (set *HashSet[T]) IntersectWith(
-	others ...Source[T],
-) (removed int) {
-	if len(set.values) == 0 || len(others) == 0 {
+func (set *HashSet[T]) IntersectWith(others ...*HashSet[T]) int {
+	initial := set.Len()
+	if initial == 0 || len(others) == 0 {
 		return 0
 	}
 
-	first := smallestSource(others)
-	if others[first].Len() == 0 {
-		removed := len(set.values)
-		clear(set.values)
-		return removed
+	first := smallestSet(others)
+	if others[first].IsEmpty() {
+		set.Clear()
+		return initial
 	}
-	removed += set.intersectWith(others[first])
+	// Filter with the smallest operand first to reduce later scans.
+	if other := others[first]; other != set {
+		for value := range set.values {
+			if !other.Contains(value) {
+				delete(set.values, value)
+			}
+		}
+	}
 	for idx, other := range others {
-		if idx != first {
-			removed += set.intersectWith(other)
+		if set.IsEmpty() {
+			break
 		}
-		if len(set.values) == 0 {
-			return removed
+		if idx == first || other == set {
+			continue
+		}
+		for value := range set.values {
+			if !other.Contains(value) {
+				delete(set.values, value)
+			}
 		}
 	}
-	return removed
+	return initial - set.Len()
 }
 
 // DifferenceWith removes identities present in any operand and returns how
 // many were removed.
 //
 // Complexity: O(sum of operand lengths) on average.
-func (set *HashSet[T]) DifferenceWith(
-	others ...Source[T],
-) (removed int) {
-	if len(set.values) == 0 {
-		return 0
-	}
+func (set *HashSet[T]) DifferenceWith(others ...*HashSet[T]) int {
+	initial := set.Len()
 	for _, other := range others {
-		if otherSet, ok := other.(*HashSet[T]); ok {
-			if otherSet == set {
-				removed += len(set.values)
-				clear(set.values)
-				return removed
-			}
-			for value := range otherSet.values {
-				if _, exists := set.values[value]; exists {
-					delete(set.values, value)
-					removed++
-				}
-			}
-			if len(set.values) == 0 {
-				return removed
-			}
-			continue
+		if set.IsEmpty() {
+			break
 		}
-		for value := range collectHashMatches(other, set.values) {
-			if _, ok := set.values[value]; ok {
-				delete(set.values, value)
-				removed++
-			}
+		if other == set {
+			set.Clear()
+			break
 		}
-		if len(set.values) == 0 {
-			return removed
+		for value := range other.values {
+			delete(set.values, value)
 		}
 	}
-	return removed
+	return initial - set.Len()
 }
 
 // SymmetricDifferenceWith toggles identities present in an odd number of
 // operands and returns how many receiver memberships changed.
 //
 // Complexity: O(sum of operand lengths) on average.
-func (set *HashSet[T]) SymmetricDifferenceWith(
-	others ...Source[T],
-) int {
+func (set *HashSet[T]) SymmetricDifferenceWith(others ...*HashSet[T]) int {
 	if len(others) == 0 {
 		return 0
 	}
-	if len(others) == 1 {
-		if otherSet, ok := others[0].(*HashSet[T]); ok {
-			if otherSet == set {
-				changed := len(set.values)
-				clear(set.values)
-				return changed
-			}
-			if set.values == nil {
-				set.values = make(map[T]struct{}, len(otherSet.values))
-			}
-			for value := range otherSet.values {
-				if _, exists := set.values[value]; exists {
-					delete(set.values, value)
-				} else {
-					set.values[value] = struct{}{}
-				}
-			}
-			return len(otherSet.values)
-		}
+	if len(others) == 1 && others[0] == set {
+		changed := set.Len()
+		set.Clear()
+		return changed
 	}
 
-	toggles := collectHashIdentities(others[0])
-	var seen map[T]struct{}
-	for _, other := range others[1:] {
-		if otherSet, ok := other.(*HashSet[T]); ok {
-			for value := range otherSet.values {
+	toggles := others[0].values
+	if len(others) > 1 {
+		// Collect operand parity before changing the receiver, which may also
+		// appear among the operands.
+		toggles = make(map[T]struct{}, others[0].Len())
+		maps.Copy(toggles, others[0].values)
+		for _, other := range others[1:] {
+			for value := range other.values {
 				if _, exists := toggles[value]; exists {
 					delete(toggles, value)
 				} else {
 					toggles[value] = struct{}{}
 				}
 			}
-			continue
-		}
-		if seen == nil {
-			seen = make(map[T]struct{}, other.Len())
-		} else {
-			clear(seen)
-		}
-		for value := range other.All() {
-			if _, ok := seen[value]; ok {
-				continue
-			}
-			seen[value] = struct{}{}
-			if _, ok := toggles[value]; ok {
-				delete(toggles, value)
-			} else {
-				toggles[value] = struct{}{}
-			}
 		}
 	}
-
-	if len(set.values) == 0 && len(toggles) > 0 {
+	if set.values == nil && len(toggles) > 0 {
 		set.values = make(map[T]struct{}, len(toggles))
 	}
 	for value := range toggles {
-		if _, ok := set.values[value]; ok {
+		if set.Contains(value) {
 			delete(set.values, value)
 		} else {
 			set.values[value] = struct{}{}
 		}
 	}
 	return len(toggles)
-}
-
-func (set *HashSet[T]) intersectWith(other Source[T]) (removed int) {
-	if otherSet, ok := other.(*HashSet[T]); ok {
-		if otherSet == set {
-			return 0
-		}
-		for value := range set.values {
-			if _, exists := otherSet.values[value]; !exists {
-				delete(set.values, value)
-				removed++
-			}
-		}
-		return removed
-	}
-
-	identities := collectHashMatches(other, set.values)
-	for value := range set.values {
-		if _, exists := identities[value]; !exists {
-			delete(set.values, value)
-			removed++
-		}
-	}
-	return removed
-}
-
-func (set *HashSet[T]) unionWithSource(source Source[T]) (added int) {
-	for value := range source.All() {
-		if set.Add(value) > 0 {
-			added++
-		}
-	}
-	return added
-}
-
-func toggleHashSources[T comparable, S Source[T]](
-	set *HashSet[T],
-	others []S,
-) {
-	var seen map[T]struct{}
-	for _, other := range others {
-		if otherSet, ok := any(other).(*HashSet[T]); ok {
-			for value := range otherSet.values {
-				if _, exists := set.values[value]; exists {
-					delete(set.values, value)
-				} else {
-					set.values[value] = struct{}{}
-				}
-			}
-			continue
-		}
-
-		if seen == nil {
-			seen = make(map[T]struct{}, other.Len())
-		} else {
-			clear(seen)
-		}
-		for value := range other.All() {
-			if _, duplicate := seen[value]; duplicate {
-				continue
-			}
-			seen[value] = struct{}{}
-			if _, exists := set.values[value]; exists {
-				delete(set.values, value)
-			} else {
-				set.values[value] = struct{}{}
-			}
-		}
-	}
 }
 
 // All returns a lazy iterator over the set in unspecified order.
@@ -874,57 +443,14 @@ func (set *HashSet[T]) MarshalJSON() ([]byte, error) {
 	return collection.Marshal(set)
 }
 
-func collectHashIdentities[T comparable](
-	source Source[T],
-) map[T]struct{} {
-	if set, ok := source.(*HashSet[T]); ok {
-		identities := make(map[T]struct{}, len(set.values))
-		maps.Copy(identities, set.values)
-		return identities
-	}
-	identities := make(map[T]struct{}, source.Len())
-	for value := range source.All() {
-		if _, ok := identities[value]; !ok {
-			identities[value] = struct{}{}
-		}
-	}
-	return identities
-}
-
-func collectHashMatches[T comparable](
-	source Source[T],
-	membership map[T]struct{},
-) map[T]struct{} {
-	matches := make(map[T]struct{}, min(source.Len(), len(membership)))
-	for value := range source.All() {
-		if _, exists := membership[value]; exists {
-			matches[value] = struct{}{}
-		}
-	}
-	return matches
-}
-
-func smallestSource[T any, S Source[T]](sources []S) int {
+func smallestSet[S interface{ Len() int }](sets []S) int {
 	smallest := 0
-	for idx := 1; idx < len(sources); idx++ {
-		if sources[idx].Len() < sources[smallest].Len() {
+	for idx := 1; idx < len(sets); idx++ {
+		if sets[idx].Len() < sets[smallest].Len() {
 			smallest = idx
 		}
 	}
 	return smallest
-}
-
-func hashSourcesContain[T comparable, S Source[T]](
-	sources []S,
-	value T,
-) bool {
-	for _, source := range sources {
-		sourceSet := any(source).(*HashSet[T])
-		if _, exists := sourceSet.values[value]; !exists {
-			return false
-		}
-	}
-	return true
 }
 
 func containsAll[T comparable](subset, superset map[T]struct{}) bool {
@@ -934,139 +460,4 @@ func containsAll[T comparable](subset, superset map[T]struct{}) bool {
 		}
 	}
 	return true
-}
-
-// CollectHashKeys collects the unique values yielded by source as map keys.
-func CollectHashKeys[T comparable](source Source[T]) map[T]struct{} {
-	if sourceSet, ok := source.(*HashSet[T]); ok {
-		keys := make(map[T]struct{}, len(sourceSet.values))
-		maps.Copy(keys, sourceSet.values)
-		return keys
-	}
-	keys := make(map[T]struct{}, source.Len())
-	for value := range source.All() {
-		keys[value] = struct{}{}
-	}
-	return keys
-}
-
-// CollectHashMembership collects unique values yielded by source as unseen
-// membership entries.
-func CollectHashMembership[T comparable](source Source[T]) map[T]bool {
-	if sourceSet, ok := source.(*HashSet[T]); ok {
-		membership := make(map[T]bool, len(sourceSet.values))
-		for value := range sourceSet.values {
-			membership[value] = false
-		}
-		return membership
-	}
-	membership := make(map[T]bool, source.Len())
-	for value := range source.All() {
-		membership[value] = false
-	}
-	return membership
-}
-
-// MatchHashMembership marks membership entries yielded by source and reports
-// whether every yielded value belongs to membership.
-func MatchHashMembership[T comparable](
-	membership map[T]bool,
-	source Source[T],
-) (matched int, contained bool) {
-	if sourceSet, ok := source.(*HashSet[T]); ok {
-		for value := range sourceSet.values {
-			seen, exists := membership[value]
-			if !exists {
-				return 0, false
-			}
-			if !seen {
-				membership[value] = true
-				matched++
-			}
-		}
-		return matched, true
-	}
-	for value := range source.All() {
-		seen, exists := membership[value]
-		if !exists {
-			return 0, false
-		}
-		if !seen {
-			membership[value] = true
-			matched++
-		}
-	}
-	return matched, true
-}
-
-// MatchHashSubset reports whether source yields every membership entry at
-// least once and marks entries as they are matched.
-func MatchHashSubset[T comparable](
-	membership map[T]bool,
-	source Source[T],
-) bool {
-	if len(membership) == 0 {
-		return true
-	}
-	matched := 0
-	if sourceSet, ok := source.(*HashSet[T]); ok {
-		for value := range sourceSet.values {
-			seen, exists := membership[value]
-			if exists && !seen {
-				membership[value] = true
-				matched++
-				if matched == len(membership) {
-					return true
-				}
-			}
-		}
-		return false
-	}
-	for value := range source.All() {
-		seen, exists := membership[value]
-		if exists && !seen {
-			membership[value] = true
-			matched++
-			if matched == len(membership) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// MatchHashContainedMembership marks membership entries yielded by source and
-// reports whether source also yields a value outside membership.
-func MatchHashContainedMembership[T comparable](
-	membership map[T]bool,
-	source Source[T],
-) (matched int, hasExtra bool) {
-	if sourceSet, ok := source.(*HashSet[T]); ok {
-		for value := range sourceSet.values {
-			seen, exists := membership[value]
-			if !exists {
-				hasExtra = true
-			} else if !seen {
-				membership[value] = true
-				matched++
-			}
-			if matched == len(membership) && hasExtra {
-				return matched, true
-			}
-		}
-		return matched, hasExtra
-	}
-	for value := range source.All() {
-		seen, exists := membership[value]
-		if !exists {
-			hasExtra = true
-		} else if !seen {
-			membership[value] = true
-			matched++
-		}
-		if matched == len(membership) && hasExtra {
-			return matched, true
-		}
-	}
-	return matched, hasExtra
 }

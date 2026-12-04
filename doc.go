@@ -32,7 +32,7 @@
 //
 // # JSON
 //
-// Concrete lists, deques, sorted lists, heaps, and sets marshal without external
+// Concrete lists, deques, rings, sorted lists, heaps, and sets marshal without external
 // construction input; each package documents its JSON array's traversal order.
 // Concrete lists and deques also implement json.Unmarshaler because the array
 // completely defines their logical element order. Sorted lists, heaps, and sets
@@ -69,6 +69,9 @@
 //
 //   - [github.com/stochastic-parrots/gollections/deque]:
 //     Double-ended queues backed by circular arrays or linked nodes.
+//
+//   - [github.com/stochastic-parrots/gollections/ring]:
+//     Fixed-capacity buffers with oldest-value eviction.
 //
 //   - [github.com/stochastic-parrots/gollections/heap]:
 //     Priority-based ordering (Min/Max Heaps).

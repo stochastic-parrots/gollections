@@ -25,6 +25,7 @@ The module uses Go's standard iterator APIs and targets Go 1.24+.
 | `list`        | `ArrayList`, `LinkedList`                                                 | Indexed, ordered sequences with forward/backward traversal       |
 | `sortedlist`  | `ArraySortedList`                                                         | Sorted sequences that allow duplicate values                     |
 | `deque`       | `ArrayDeque`, `LinkedDeque`                                               | Fast insertion and removal at both ends                          |
+| `ring`        | `ArrayRing`                                                               | Fixed-size sliding windows with oldest-value eviction            |
 | `set`         | `HashSet`, `KeyedHashSet`                                                 | Unique values using Go equality or a derived identity key        |
 | `heap`        | `BinaryHeap`                                                              | Priority queue behavior with min, max, or custom ordering        |
 | `prioritymap` | `BinaryHeapPriorityMap`, `PairingHeapPriorityMap`, `RadixHeapPriorityMap` | Keyed priority queues, including monotone integer workloads      |
@@ -39,7 +40,7 @@ Go documentation tools.
 - Read-only root interfaces: `gollections.Collection` and `gollections.Map` are
   observation contracts. They expose inspection and iteration, while mutating
   operations live in structure-specific interfaces such as
-  `list.List`, `sortedlist.SortedList`, `deque.Deque`, `set.Set`, `heap.Heap`,
+  `list.List`, `sortedlist.SortedList`, `deque.Deque`, `ring.Ring`, `set.Set`, `heap.Heap`,
   `prioritymap.PriorityMap`, and `disjointset.DisjointSet`.
 - Go iterators: collections expose `All` and `Enumerate` for `range` loops.
 - Reusable clearing: `Clear` removes stored references, preserves construction
@@ -50,7 +51,7 @@ Go documentation tools.
   Fixed-range disjoint sets use `Reset` to restore singleton sets instead.
 - Internal implementations: public packages expose direct constructors and concrete aliases while
   concrete internals live under `internal`.
-- Read-only views: packages such as `list`, `sortedlist`, `deque`, `set`,
+- Read-only views: packages such as `list`, `sortedlist`, `deque`, `ring`, `set`,
   `prioritymap`, and `disjointset` expose wrappers for sharing observation without
   allowing type assertion back to the mutable interface. These wrappers are
   capability restrictions, not snapshots or concurrency synchronization.
@@ -218,8 +219,17 @@ add a tie-breaker to the comparator when that order matters.
 - `LinkedDeque`: use when growth is unpredictable or when avoiding backing
   array reallocations matters more than memory locality.
 
-Deques are the right fit for queue, stack, sliding-window, worklist, and small
-scheduling-buffer patterns.
+Deques support queue, stack, worklist, and scheduling-buffer patterns. Their
+insertion and removal methods operate at both ends, and array deques grow as
+needed.
+
+## Choosing a ring
+
+Use `ring.ArrayRing` for a fixed-size sliding window or recent history when
+each insertion into a full window should return the oldest value. `Overwrite`
+updates the newest value in place, and `Truncate` retains the newest values.
+Use a deque when the workload needs insertion and removal at both ends or a
+window that can grow.
 
 ## Choosing a set
 
@@ -242,6 +252,15 @@ array order are unspecified.
 
 Both implementations provide pure set algebra (`Clone`, `Union`,
 `Intersection`, `Difference`, and `SymmetricDifference`) as receiver methods.
+Algebra methods take operands of the receiver's concrete type. Use
+`HashSetFrom` or `KeyedHashSetFrom` for slices and the `FromSeq` variants for
+iterators. `HashSetFromCollection` and `KeyedHashSetFromCollection` accept
+`gollections.Collection[T]`, including readonly views, and use its length to
+reserve capacity. For inputs that only expose an iterator through `All()`,
+pass it to a `FromSeq` constructor. Generic callers specify the concrete set
+pointer as `S` in
+`Algebra[T, S]` and `InPlaceAlgebra[T, S]`.
+
 The package-level `Equal`, `IsSubset`, `IsProperSubset`, `IsSuperset`,
 `IsProperSuperset`, and `IsDisjoint` functions compare `Readonly` sets using Go
 equality. Their `...By` counterparts take a shared identity function for both

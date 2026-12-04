@@ -3,6 +3,7 @@ package set
 import (
 	"iter"
 
+	"github.com/stochastic-parrots/gollections"
 	"github.com/stochastic-parrots/gollections/internal/set"
 )
 
@@ -12,9 +13,9 @@ import (
 type KeyedHashSet[T any, K comparable] = set.KeyedHashSet[T, K]
 
 var (
-	_ Set[any]                              = &set.KeyedHashSet[any, int]{}
-	_ Algebra[any, *KeyedHashSet[any, int]] = &set.KeyedHashSet[any, int]{}
-	_ InPlaceAlgebra[any]                   = &set.KeyedHashSet[any, int]{}
+	_ Set[any]                                     = &set.KeyedHashSet[any, int]{}
+	_ Algebra[any, *KeyedHashSet[any, int]]        = &set.KeyedHashSet[any, int]{}
+	_ InPlaceAlgebra[any, *KeyedHashSet[any, int]] = &set.KeyedHashSet[any, int]{}
 )
 
 func checkKeyOf[T any, K comparable](keyOf func(T) K) {
@@ -99,6 +100,40 @@ func KeyedHashSetFrom[T any, K comparable](keyOf func(T) K, data []T) *KeyedHash
 func KeyedHashSetFromSeq[T any, K comparable](keyOf func(T) K, seq iter.Seq[T]) *KeyedHashSet[T, K] {
 	checkKeyOf(keyOf)
 	return set.NewKeyedHashSetFromSeq(seq, keyOf)
+}
+
+// KeyedHashSetFromCollection uses values.Len() as the initial capacity and
+// consumes values.All() once into independent map storage.
+// The first value for each derived key is preserved.
+// keyOf must be non-nil and stable.
+//
+// C is the number of allocated slots in the result's map. For construction,
+// N is values.Len(), L is the cost of computing it, and A is the cost of a
+// full traversal of values.All(). A map-backed collection can have more
+// allocated slots than the number of values it yields.
+//
+// Performance Summary (Time Complexity):
+//
+//	Operation          Time Complexity
+//	----------------   ---------------
+//	IsEmpty()          O(1)
+//	Len()              O(1)
+//	All()              O(C)
+//	Enumerate()        O(C)
+//	Contains(x)        O(1) on average + keyOf
+//	Add(xs... T)       O(len(xs)) on average + len(xs) keyOf calls
+//	Remove(xs... T)    O(len(xs)) on average + len(xs) keyOf calls
+//	Clear()            O(C)
+//	MarshalJSON()      O(C)
+//
+// Complexity: O(N) on average plus L, A, and N calls to keyOf.
+func KeyedHashSetFromCollection[T any, K comparable](keyOf func(T) K, values gollections.Collection[T]) *KeyedHashSet[T, K] {
+	checkKeyOf(keyOf)
+	result := set.NewKeyedHashSet(values.Len(), keyOf)
+	for value := range values.All() {
+		result.Add(value)
+	}
+	return result
 }
 
 // KeyedHashSetFromMap uses values as the set's backing map without copying.

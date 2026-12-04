@@ -28,7 +28,9 @@
 // [NewHashSet] and [NewKeyedHashSet] create empty sets. [HashSetFrom] and
 // [KeyedHashSetFrom] copy values into map storage without retaining the source
 // slice. [HashSetFromSeq] and [KeyedHashSetFromSeq] consume iterators once.
-// From and FromSeq discard duplicates while preserving the first value
+// [HashSetFromCollection] and [KeyedHashSetFromCollection] use the length of a
+// [gollections.Collection] to reserve capacity before consuming its iterator.
+// These constructors discard duplicates and preserve the first value
 // encountered for each identity. [KeyedHashSetFromMap] shares its input map;
 // [KeyedHashSetCloneMap] copies it. Both require every map key to match the
 // identity of its value.
@@ -42,31 +44,19 @@
 // HashSet and KeyedHashSet implement [Algebra]. Clone, Union, Intersection,
 // Difference, and SymmetricDifference return independent sets without modifying
 // their receivers. Calling a receiver operation without additional operands
-// returns a clone. Set algebra accepts arbitrary [Source] values, which require
-// only sized iteration and need not implement the full
-// [gollections.Collection] contract.
-// [SourceFromSlice] returns a [SliceSource] that wraps a slice as an operand
-// without copying it.
+// returns a clone. Algebra methods accept operands of the same concrete type
+// as the receiver, passed as pointers. Initialized set structs must not be
+// copied. To use a slice, sequence, or collection as an operand, construct
+// a set from its values first.
 //
-// Concrete sets in this package satisfy [gollections.Collection] through
-// pointer methods. Pass *HashSet or *KeyedHashSet operands, as returned by their
-// constructors; the corresponding struct values do not implement the operand
-// interface, and initialized set structs must not be copied. Concrete pointer
-// operands also let the implementations traverse map storage directly instead
-// of allocating iterator adapters. Operations that normalize derived
-// identities may still allocate a compact membership map because the receiver's
-// key function must be reapplied.
-//
-// Every source is interpreted under the receiver's identity policy. Duplicate
-// identities within an arbitrary collection are therefore treated as one
-// membership. For
-// KeyedHashSet, Union preserves the first representative encountered;
-// Intersection and Difference preserve representatives from the receiver.
-// SymmetricDifference uses
-// the representative from the last source that toggles an identity into the
-// result. When that source has unspecified iteration order and multiple values
-// collapse to the same selected identity, the chosen representative is
-// unspecified.
+// For keyed sets, an operand's values are projected through the receiver's
+// identity function, even when the other set has a different function.
+// Values that project to the same key count as one membership. Union preserves
+// the first representative encountered. Intersection and Difference preserve
+// representatives from the receiver. SymmetricDifference uses the
+// representative from the last operand that toggles an identity into the
+// result. When multiple values in that operand project to the same key, the
+// chosen representative is unspecified.
 //
 // [InPlaceAlgebra] provides UnionWith, IntersectWith, DifferenceWith, and
 // SymmetricDifferenceWith when reusing an existing set is preferable to
@@ -79,8 +69,8 @@
 //
 // Equal, IsSubset, IsProperSubset, IsSuperset, IsProperSuperset, and IsDisjoint
 // are package functions over [Readonly] sets that use direct Go equality.
-// Their EqualBy, IsSubsetBy, IsProperSubsetBy, IsSupersetBy,
-// IsProperSupersetBy, and IsDisjointBy counterparts accept an identity
+// Values that compare equal in Go count as one identity, even if an operand
+// stores them under different keys. The By counterparts accept an identity
 // function and apply it to all operands. Equality functions compare each
 // operand with the first; disjointness functions require every pair to be
 // disjoint. KeyedHashSet also exposes relations as methods that use the
