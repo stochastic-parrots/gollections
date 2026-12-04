@@ -6,6 +6,9 @@
 // are exposed through direct constructors, while common traversal uses Go's iter
 // package.
 //
+// For a fixed-size sliding window that returns the oldest value on eviction,
+// use package [github.com/stochastic-parrots/gollections/ring].
+//
 // # Readonly Interface
 //
 // All deques implement the [Readonly] interface:

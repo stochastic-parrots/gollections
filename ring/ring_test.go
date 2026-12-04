@@ -1,6 +1,8 @@
 package ring_test
 
 import (
+	"encoding/json"
+	"fmt"
 	"slices"
 	"testing"
 
@@ -21,11 +23,18 @@ func TestArrayRing_ZeroValue(t *testing.T) {
 	assert.Zero(t, buffer.Cap())
 	assert.Zero(t, buffer.Len())
 	assert.True(t, buffer.IsEmpty())
+	assert.True(t, buffer.IsFull())
+	_, oldestOK := buffer.Oldest()
+	assert.False(t, oldestOK)
+	_, atOK := buffer.At(0)
+	assert.False(t, atOK)
+	buffer.Truncate(1)
+	buffer.Truncate(0)
 
-	value, ok := buffer.Back()
+	value, ok := buffer.Newest()
 	assert.Zero(t, value)
 	assert.False(t, ok)
-	assert.False(t, buffer.ReplaceBack(1))
+	assert.False(t, buffer.Overwrite(1))
 	assert.Empty(t, slices.Collect(buffer.All()))
 	buffer.Enumerate()(func(int, int) bool {
 		t.Error("Enumerate yielded a value from a zero-value ring")
@@ -44,13 +53,21 @@ func TestAsReadonly(t *testing.T) {
 	_, mutable := view.(ring.Ring[int])
 	assert.False(t, mutable)
 	assert.True(t, view.IsEmpty())
+	assert.False(t, view.IsFull())
 	assert.Equal(t, 2, view.Cap())
 
 	buffer.Push(1)
 	buffer.Push(2)
 	buffer.Push(3)
 	assert.Equal(t, 2, view.Len())
-	value, ok := view.Back()
+	assert.True(t, view.IsFull())
+	oldest, ok := view.Oldest()
+	assert.True(t, ok)
+	assert.Equal(t, 2, oldest)
+	indexed, ok := view.At(1)
+	assert.True(t, ok)
+	assert.Equal(t, 3, indexed)
+	value, ok := view.Newest()
 	assert.Equal(t, 3, value)
 	assert.True(t, ok)
 	assert.Equal(t, []int{2, 3}, slices.Collect(view.All()))
@@ -62,4 +79,35 @@ func TestAsReadonly(t *testing.T) {
 		count++
 	}
 	assert.Equal(t, 2, count)
+}
+
+func TestArrayRing_FormattingAndJSON(t *testing.T) {
+	buffer := ring.NewArray[int](3)
+	view := ring.AsReadonly(buffer)
+	for _, value := range []int{1, 2, 3, 4} {
+		buffer.Push(value)
+	}
+
+	for _, value := range []any{buffer, view} {
+		assert.Equal(t, "[2 3 4]", fmt.Sprint(value))
+		data, err := json.Marshal(value)
+		assert.NoError(t, err)
+		assert.JSONEq(t, "[2,3,4]", string(data))
+		_, canUnmarshal := value.(json.Unmarshaler)
+		assert.False(t, canUnmarshal)
+	}
+
+	buffer.Clear()
+	data, err := json.Marshal(view)
+	assert.NoError(t, err)
+	assert.JSONEq(t, "[]", string(data))
+}
+
+func TestArrayRing_MarshalJSONError(t *testing.T) {
+	buffer := ring.NewArray[any](1)
+	buffer.Push(make(chan int))
+	_, err := json.Marshal(buffer)
+	assert.Error(t, err)
+	_, err = json.Marshal(ring.AsReadonly(buffer))
+	assert.Error(t, err)
 }

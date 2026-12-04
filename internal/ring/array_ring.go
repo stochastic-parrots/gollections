@@ -1,6 +1,12 @@
 package ring
 
-import "iter"
+import (
+	"fmt"
+	"iter"
+	"slices"
+
+	"github.com/stochastic-parrots/gollections/internal/shared/collection"
+)
 
 // ArrayRing retains values in a fixed-capacity circular array.
 type ArrayRing[T any] struct {
@@ -25,6 +31,9 @@ func (ring *ArrayRing[T]) Cap() int { return len(ring.data) }
 // IsEmpty reports whether the ring has no values.
 func (ring *ArrayRing[T]) IsEmpty() bool { return ring.count == 0 }
 
+// IsFull reports whether the ring contains its capacity of values.
+func (ring *ArrayRing[T]) IsFull() bool { return ring.count == len(ring.data) }
+
 // Len returns the number of live values.
 func (ring *ArrayRing[T]) Len() int { return ring.count }
 
@@ -48,29 +57,77 @@ func (ring *ArrayRing[T]) Push(value T) (evicted T, overwritten bool) {
 	return evicted, overwritten
 }
 
-// Back returns the newest value, or the zero value of T and false when empty.
-func (ring *ArrayRing[T]) Back() (value T, ok bool) {
+// Oldest returns the oldest value, or zero and false when empty.
+func (ring *ArrayRing[T]) Oldest() (value T, ok bool) {
 	if ring.count == 0 {
 		return value, false
 	}
-	return ring.data[ring.backIndex()], true
+	if ring.count == len(ring.data) {
+		return ring.data[ring.next], true
+	}
+	return ring.data[0], true
 }
 
-// ReplaceBack replaces the newest value and reports whether it existed.
-func (ring *ArrayRing[T]) ReplaceBack(value T) bool {
+// At returns the value at the logical position idx, or zero and false if invalid.
+func (ring *ArrayRing[T]) At(idx int) (value T, ok bool) {
+	if idx < 0 || idx >= ring.count {
+		return value, false
+	}
+	if ring.count == len(ring.data) {
+		remaining := len(ring.data) - ring.next
+		if idx >= remaining {
+			idx -= remaining
+		} else {
+			idx += ring.next
+		}
+	}
+	return ring.data[idx], true
+}
+
+// Newest returns the newest value, or the zero value of T and false when empty.
+func (ring *ArrayRing[T]) Newest() (value T, ok bool) {
+	if ring.count == 0 {
+		return value, false
+	}
+	return ring.data[ring.newestIndex()], true
+}
+
+// Overwrite replaces the newest value and reports whether it existed.
+func (ring *ArrayRing[T]) Overwrite(value T) bool {
 	if ring.count == 0 {
 		return false
 	}
-	ring.data[ring.backIndex()] = value
+	ring.data[ring.newestIndex()] = value
 	return true
 }
 
-// backIndex returns the slot before next in a nonempty ring.
-func (ring *ArrayRing[T]) backIndex() int {
+// newestIndex returns the slot before next in a nonempty ring.
+func (ring *ArrayRing[T]) newestIndex() int {
 	if ring.next == 0 {
 		return len(ring.data) - 1
 	}
 	return ring.next - 1
+}
+
+// Truncate retains at most n newest values and clears discarded slots.
+// Complexity: O(N).
+func (ring *ArrayRing[T]) Truncate(n int) {
+	if n >= ring.count {
+		return
+	}
+	if n <= 0 {
+		ring.Clear()
+		return
+	}
+	if ring.count == len(ring.data) {
+		slices.Reverse(ring.data[:ring.next])
+		slices.Reverse(ring.data[ring.next:])
+		slices.Reverse(ring.data)
+	}
+	copy(ring.data, ring.data[ring.count-n:ring.count])
+	clear(ring.data[n:ring.count])
+	ring.count = n
+	ring.next = n
 }
 
 // Clear zeros the live slots and resets the ring for reuse.
@@ -124,3 +181,14 @@ func (ring *ArrayRing[T]) runs() (first, second []T) {
 	}
 	return ring.data[:ring.count], nil
 }
+
+// Format formats values in insertion order, with a fixed display limit.\n//\n// Complexity: O(1).
+func (ring *ArrayRing[T]) Format(state fmt.State, verb rune) {
+	collection.Format(state, verb, ring, len(ring.data))
+}
+
+// String returns a formatted representation of the ring.
+func (ring *ArrayRing[T]) String() string { return fmt.Sprint(ring) }
+
+// MarshalJSON encodes the ring as an array from oldest to newest.
+func (ring *ArrayRing[T]) MarshalJSON() ([]byte, error) { return collection.Marshal(ring) }
