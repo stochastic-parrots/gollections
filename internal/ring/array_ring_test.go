@@ -1,6 +1,8 @@
 package ring
 
 import (
+	"encoding/json"
+	"fmt"
 	"slices"
 	"testing"
 
@@ -178,4 +180,33 @@ func TestArrayRing_ClearReleasesReferences(t *testing.T) {
 			assert.Zero(t, buffer.count)
 		})
 	}
+}
+
+func TestArrayRing_Format(t *testing.T) {
+	buffer := NewArrayRing[int](2)
+	buffer.Push(1)
+	buffer.Push(2)
+	buffer.Push(3)
+	assert.Equal(t, "[2 3]", fmt.Sprintf("%v", buffer))
+	assert.Contains(t, fmt.Sprintf("%+v", buffer), "len:2")
+}
+
+func TestArrayRing_String(t *testing.T) {
+	buffer := NewArrayRing[int](1)
+	buffer.Push(7)
+	assert.Equal(t, "[7]", buffer.String())
+}
+
+func TestArrayRing_MarshalJSON(t *testing.T) {
+	buffer := NewArrayRing[int](2)
+	buffer.Push(1)
+	buffer.Push(2)
+	buffer.Push(3)
+	data, err := buffer.MarshalJSON()
+	assert.NoError(t, err)
+	assert.JSONEq(t, "[2,3]", string(data))
+	buffer.Clear()
+	data, err = json.Marshal(buffer)
+	assert.NoError(t, err)
+	assert.JSONEq(t, "[]", string(data))
 }

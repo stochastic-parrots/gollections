@@ -1,6 +1,11 @@
 package ring
 
-import "iter"
+import (
+	"fmt"
+	"iter"
+
+	"github.com/stochastic-parrots/gollections/internal/shared/collection"
+)
 
 // ArrayRing retains values in a fixed-capacity circular array.
 type ArrayRing[T any] struct {
@@ -124,3 +129,14 @@ func (ring *ArrayRing[T]) runs() (first, second []T) {
 	}
 	return ring.data[:ring.count], nil
 }
+
+// Format formats values in insertion order, with a fixed display limit.
+func (ring *ArrayRing[T]) Format(state fmt.State, verb rune) {
+	collection.Format(state, verb, ring, len(ring.data))
+}
+
+// String returns a formatted representation of the ring.
+func (ring *ArrayRing[T]) String() string { return fmt.Sprint(ring) }
+
+// MarshalJSON encodes the ring as an array from oldest to newest.
+func (ring *ArrayRing[T]) MarshalJSON() ([]byte, error) { return collection.Marshal(ring) }

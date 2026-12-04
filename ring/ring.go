@@ -1,6 +1,8 @@
 package ring
 
 import (
+	"encoding/json"
+	"fmt"
 	"iter"
 
 	"github.com/stochastic-parrots/gollections"
@@ -35,7 +37,8 @@ type Ring[T any] interface {
 
 // AsReadonly returns a live view of the provided [Ring] that exposes only
 // observation. Shared access follows the ring's synchronization requirements.
-// Nil input returns nil.
+// Nil input returns nil. The wrapper uses fmt.Sprint and json.Marshal on the
+// wrapped ring for formatting and JSON encoding.
 func AsReadonly[T any](buffer Ring[T]) *readonly[T] {
 	if buffer == nil {
 		return nil
@@ -58,5 +61,9 @@ func (w readonly[T]) Len() int { return w.inner.Len() }
 func (w readonly[T]) All() iter.Seq[T] { return w.inner.All() }
 
 func (w readonly[T]) Enumerate() iter.Seq2[int, T] { return w.inner.Enumerate() }
+
+func (w readonly[T]) String() string { return fmt.Sprint(w.inner) }
+
+func (w readonly[T]) MarshalJSON() ([]byte, error) { return json.Marshal(w.inner) }
 
 var _ Readonly[int] = (*readonly[int])(nil)

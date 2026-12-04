@@ -27,6 +27,8 @@ var _ Ring[int] = (*ArrayRing[int])(nil)
 //	Push(value)          O(1)
 //	ReplaceBack(value)   O(1)
 //	Clear()              O(N)
+//	MarshalJSON()        O(N)
+//	String()             O(1)
 //
 // Complexity: O(capacity).
 func NewArray[T any](capacity int) *ArrayRing[T] { return ring.NewArrayRing[T](capacity) }

@@ -12,6 +12,9 @@
 // from zero. Iterators observe the ring when iteration begins. Callers must
 // avoid mutation while iteration is running.
 //
+// ArrayRing marshals to a JSON array from oldest to newest. Formatting displays
+// up to five values. Readonly views use the wrapped ring for formatting and JSON.
+//
 // Use [AsReadonly] to observe a ring through a live view. Callers must
 // synchronize shared access when any goroutine may mutate the ring.
 package ring

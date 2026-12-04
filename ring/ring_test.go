@@ -1,6 +1,8 @@
 package ring_test
 
 import (
+	"encoding/json"
+	"fmt"
 	"slices"
 	"testing"
 
@@ -62,4 +64,35 @@ func TestAsReadonly(t *testing.T) {
 		count++
 	}
 	assert.Equal(t, 2, count)
+}
+
+func TestArrayRing_FormattingAndJSON(t *testing.T) {
+	buffer := ring.NewArray[int](3)
+	view := ring.AsReadonly(buffer)
+	for _, value := range []int{1, 2, 3, 4} {
+		buffer.Push(value)
+	}
+
+	for _, value := range []any{buffer, view} {
+		assert.Equal(t, "[2 3 4]", fmt.Sprint(value))
+		data, err := json.Marshal(value)
+		assert.NoError(t, err)
+		assert.JSONEq(t, "[2,3,4]", string(data))
+		_, canUnmarshal := value.(json.Unmarshaler)
+		assert.False(t, canUnmarshal)
+	}
+
+	buffer.Clear()
+	data, err := json.Marshal(view)
+	assert.NoError(t, err)
+	assert.JSONEq(t, "[]", string(data))
+}
+
+func TestArrayRing_MarshalJSONError(t *testing.T) {
+	buffer := ring.NewArray[any](1)
+	buffer.Push(make(chan int))
+	_, err := json.Marshal(buffer)
+	assert.Error(t, err)
+	_, err = json.Marshal(ring.AsReadonly(buffer))
+	assert.Error(t, err)
 }
