@@ -40,9 +40,9 @@ type Set[T any] interface {
 // Algebra defines pure set operations whose results preserve a concrete set
 // type and its identity policy. Implementations do not mutate their operands.
 //
-// Operands and results have type S. Keyed sets apply the receiver's identity
-// function to the values in each operand. Relations can be directional when
-// sets use different identity functions.
+// Operands and results have type S. Each operand is interpreted under the
+// receiver's identity policy. Relations can be directional when sets use
+// different identity policies.
 type Algebra[T any, S Readonly[T]] interface {
 	// Clone returns an independent set containing the receiver's values and
 	// preserving its identity policy.
