@@ -16,6 +16,13 @@ var hashScratch = sync.Pool{New: func() any { return new(maphash.Hash) }}
 
 // CustomHashSet stores the first representative for each seeded hash in the
 // main map. Only additional values with the same hash need a collision slice.
+//
+// Complexity bounds below count map operations on average. N is the receiver's
+// initial size, S is the sum of operand sizes, H is the maximum cost of hashing
+// one value, E is the maximum cost of one equality check (both at least 1),
+// and C is the total
+// allocated map capacity of sets cleared during the call. Collision buckets
+// and temporary index probes are included in the stated bounds.
 type CustomHashSet[T any] struct {
 	seed       maphash.Seed
 	hasher     maphash.Hasher[T]
@@ -34,6 +41,8 @@ func NewCustomHashSet[T any](hasher maphash.Hasher[T], capacity int) *CustomHash
 }
 
 // NewCustomHashSetFromSeq collects values from sequences in order with the given initial capacity.
+//
+// Complexity: O(S*(H + S*E)) Amortized, where S is the total number of values yielded, plus the cost of traversing the sequences and allocating the requested capacity.
 func NewCustomHashSetFromSeq[T any](hasher maphash.Hasher[T], capacity int, sequences ...iter.Seq[T]) *CustomHashSet[T] {
 	set := NewCustomHashSet(hasher, capacity)
 	var hash maphash.Hash
@@ -50,6 +59,8 @@ func (set *CustomHashSet[T]) Len() int { return set.size }
 func (set *CustomHashSet[T]) IsEmpty() bool { return set.size == 0 }
 
 // Contains reports whether x has a representative in the set.
+//
+// Complexity: O(H + N*E).
 func (set *CustomHashSet[T]) Contains(x T) bool {
 	if set.IsEmpty() {
 		return false
@@ -61,6 +72,8 @@ func (set *CustomHashSet[T]) Contains(x T) bool {
 }
 
 // Add inserts new identities, preserving the first representative for each.
+//
+// Complexity: O(len(xs)*(H + (N + len(xs))*E)) Amortized.
 func (set *CustomHashSet[T]) Add(xs ...T) (added int) {
 	if len(xs) == 0 {
 		return 0
@@ -76,6 +89,8 @@ func (set *CustomHashSet[T]) Add(xs ...T) (added int) {
 }
 
 // Remove deletes the identities found in xs and returns how many were removed.
+//
+// Complexity: O(len(xs)*(H + N*E)).
 func (set *CustomHashSet[T]) Remove(xs ...T) (removed int) {
 	if len(xs) == 0 || set.IsEmpty() {
 		return 0
@@ -91,6 +106,8 @@ func (set *CustomHashSet[T]) Remove(xs ...T) (removed int) {
 }
 
 // All returns a lazy iterator over the stored representatives in unspecified order.
+//
+// Complexity: O(N) for complete iteration, plus the cost of yield.
 func (set *CustomHashSet[T]) All() iter.Seq[T] {
 	return func(yield func(T) bool) {
 		hasCollisions := len(set.collisions) != 0
@@ -111,6 +128,8 @@ func (set *CustomHashSet[T]) All() iter.Seq[T] {
 }
 
 // Enumerate pairs each representative with its position in the current traversal.
+//
+// Complexity: O(N) for complete iteration, plus the cost of yield.
 func (set *CustomHashSet[T]) Enumerate() iter.Seq2[int, T] {
 	return func(yield func(int, T) bool) {
 		idx := 0
@@ -124,6 +143,8 @@ func (set *CustomHashSet[T]) Enumerate() iter.Seq2[int, T] {
 }
 
 // Clear removes all representatives and keeps the set ready for reuse.
+//
+// Complexity: O(C).
 func (set *CustomHashSet[T]) Clear() {
 	clear(set.values)
 	clear(set.collisions)
@@ -246,11 +267,15 @@ func (set *CustomHashSet[T]) addSeq(hash *maphash.Hash, seq iter.Seq[T]) (added 
 }
 
 // Clone returns an independent set using the receiver's hasher.
+//
+// Complexity: O(N*(H + N*E)) Amortized.
 func (set *CustomHashSet[T]) Clone() *CustomHashSet[T] {
 	return NewCustomHashSetFromSeq(set.hasher, set.Len(), set.All())
 }
 
 // Union returns a copy containing the identities in the receiver and all operands.
+//
+// Complexity: O((N + S)*(H + (N + S)*E)) Amortized, plus O(len(others)).
 func (set *CustomHashSet[T]) Union(others ...*CustomHashSet[T]) *CustomHashSet[T] {
 	result := set.Clone()
 	if len(others) == 1 && others[0] == set {
@@ -261,6 +286,8 @@ func (set *CustomHashSet[T]) Union(others ...*CustomHashSet[T]) *CustomHashSet[T
 }
 
 // Intersection returns the receiver representatives whose identities occur in every operand.
+//
+// Complexity: O(len(others) + (N + S)*(N + S + H + (N + S)*E) + C) Amortized.
 func (set *CustomHashSet[T]) Intersection(others ...*CustomHashSet[T]) *CustomHashSet[T] {
 	if set.IsEmpty() {
 		return NewCustomHashSet(set.hasher, 0)
@@ -301,6 +328,8 @@ func (set *CustomHashSet[T]) Intersection(others ...*CustomHashSet[T]) *CustomHa
 }
 
 // Difference returns the receiver representatives whose identities are absent from all operands.
+//
+// Complexity: O(len(others) + (N + S)*(H + (N + S)*E)) Amortized.
 func (set *CustomHashSet[T]) Difference(others ...*CustomHashSet[T]) *CustomHashSet[T] {
 	if slices.Contains(others, set) {
 		return NewCustomHashSet(set.hasher, 0)
@@ -311,6 +340,8 @@ func (set *CustomHashSet[T]) Difference(others ...*CustomHashSet[T]) *CustomHash
 }
 
 // SymmetricDifference returns a copy with each operand's identities toggled in turn.
+//
+// Complexity: O(len(others) + (N + S)*(N + S + H + (N + S)*E) + C) Amortized.
 func (set *CustomHashSet[T]) SymmetricDifference(others ...*CustomHashSet[T]) *CustomHashSet[T] {
 	if len(others) == 1 && others[0] == set {
 		return NewCustomHashSet(set.hasher, 0)
@@ -323,11 +354,15 @@ func (set *CustomHashSet[T]) SymmetricDifference(others ...*CustomHashSet[T]) *C
 }
 
 // Equal reports whether both sets contain the same identities under the receiver's hasher.
+//
+// Complexity: O(other.Len()*(H + N*E + N) + N).
 func (set *CustomHashSet[T]) Equal(other *CustomHashSet[T]) bool {
 	return other == set || CustomHashSetEqualsSeq(set, other.Len(), other.All())
 }
 
 // IsSubset reports whether every receiver identity occurs in other.
+//
+// Complexity: O(other.Len()*(H + N*E + N) + N).
 func (set *CustomHashSet[T]) IsSubset(other *CustomHashSet[T]) bool {
 	if other == set || set.IsEmpty() {
 		return true
@@ -339,16 +374,22 @@ func (set *CustomHashSet[T]) IsSubset(other *CustomHashSet[T]) bool {
 }
 
 // IsProperSubset reports whether other contains every receiver identity and at least one more.
+//
+// Complexity: O(other.Len()*(H + N*E + N) + N).
 func (set *CustomHashSet[T]) IsProperSubset(other *CustomHashSet[T]) bool {
 	return CustomHashSetProperSubsetSeq(set, other.Len(), other.All())
 }
 
 // IsSuperset reports whether every identity in other occurs in the receiver.
+//
+// Complexity: O(other.Len()*(H + N*E)).
 func (set *CustomHashSet[T]) IsSuperset(other *CustomHashSet[T]) bool {
 	return other == set || set.containsSet(other)
 }
 
 // IsProperSuperset reports whether the receiver contains every identity in other and at least one more.
+//
+// Complexity: O(other.Len()*(H + N*E + N) + N).
 func (set *CustomHashSet[T]) IsProperSuperset(other *CustomHashSet[T]) bool {
 	if other == set || set.IsEmpty() {
 		return false
@@ -361,6 +402,8 @@ func (set *CustomHashSet[T]) IsProperSuperset(other *CustomHashSet[T]) bool {
 }
 
 // IsDisjoint reports whether the receiver and other have no identities in common.
+//
+// Complexity: O(other.Len()*(H + N*E)).
 func (set *CustomHashSet[T]) IsDisjoint(other *CustomHashSet[T]) bool {
 	if set.IsEmpty() || other.IsEmpty() {
 		return true
@@ -390,6 +433,8 @@ func (set *CustomHashSet[T]) containsSet(other *CustomHashSet[T]) bool {
 }
 
 // UnionWith adds the operands' identities and returns the number added.
+//
+// Complexity: O(len(others) + S*(H + (N + S)*E)) Amortized.
 func (set *CustomHashSet[T]) UnionWith(others ...*CustomHashSet[T]) (added int) {
 	var hash maphash.Hash
 	for _, other := range others {
@@ -401,6 +446,8 @@ func (set *CustomHashSet[T]) UnionWith(others ...*CustomHashSet[T]) (added int) 
 }
 
 // IntersectWith removes identities absent from any operand and returns the number removed.
+//
+// Complexity: O(len(others) + (N + S)*(N + S + H + (N + S)*E) + C) Amortized.
 func (set *CustomHashSet[T]) IntersectWith(others ...*CustomHashSet[T]) int {
 	initialSize := set.Len()
 	var hash maphash.Hash
@@ -417,6 +464,8 @@ func (set *CustomHashSet[T]) IntersectWith(others ...*CustomHashSet[T]) int {
 }
 
 // DifferenceWith removes the operands' identities and returns the number removed.
+//
+// Complexity: O(len(others) + S*(H + N*E) + C).
 func (set *CustomHashSet[T]) DifferenceWith(others ...*CustomHashSet[T]) int {
 	initialSize := set.Len()
 	var hash maphash.Hash
@@ -434,6 +483,8 @@ func (set *CustomHashSet[T]) DifferenceWith(others ...*CustomHashSet[T]) int {
 }
 
 // SymmetricDifferenceWith toggles each operand's identities and returns the number of memberships changed.
+//
+// Complexity: O(len(others) + (N + S)*(N + S + H + (N + S)*E) + C) Amortized.
 func (set *CustomHashSet[T]) SymmetricDifferenceWith(others ...*CustomHashSet[T]) int {
 	if len(others) == 0 {
 		return 0
