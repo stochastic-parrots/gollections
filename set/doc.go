@@ -76,6 +76,13 @@
 // counts once per operand under the supplied hasher. CustomHashSet receiver
 // methods use the receiver's hasher.
 //
+// # Complexity Assumptions
+//
+// Algebra and relation bounds assume constant-time hashing and equality,
+// and bounded collision buckets and temporary index probes on average. The
+// traversal cost depends on each operand's implementation. Adverse hash
+// collisions or more expensive hashers can increase the cost.
+//
 // # Views, Iteration, And JSON
 //
 // [Set] exposes mutation, while [Readonly] contains observation and traversal

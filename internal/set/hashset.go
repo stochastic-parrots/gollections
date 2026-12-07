@@ -101,7 +101,8 @@ func (set *HashSet[T]) Clone() *HashSet[T] {
 // Union returns a new set containing values present in the receiver or any
 // other operand. The receiver is not modified.
 //
-// Complexity: O(N + sum of operand lengths) on average.
+// Complexity: O(C + len(others)) on average, where C is the total map capacity
+// traversed or cleared during the call, counting repeated traversals.
 func (set *HashSet[T]) Union(others ...*HashSet[T]) *HashSet[T] {
 	if len(others) == 1 && others[0] == set {
 		return set.Clone()
@@ -122,7 +123,9 @@ func (set *HashSet[T]) Union(others ...*HashSet[T]) *HashSet[T] {
 // Intersection returns a new set containing values present in the receiver and
 // every other operand. The receiver is not modified.
 //
-// Complexity: O(N * len(others) + sum of operand lengths) on average.
+// Complexity: O(C + len(others) + N*len(others)) on average, where C is the total map capacity
+// traversed or cleared during the call, counting repeated traversals. N is the
+// receiver's initial size.
 func (set *HashSet[T]) Intersection(others ...*HashSet[T]) *HashSet[T] {
 	if len(others) == 0 || len(others) == 1 && others[0] == set {
 		return set.Clone()
@@ -170,7 +173,9 @@ func (set *HashSet[T]) Intersection(others ...*HashSet[T]) *HashSet[T] {
 // Difference returns a new set containing receiver values absent from every
 // other operand. The receiver is not modified.
 //
-// Complexity: O(N * len(others) + sum of operand lengths) on average.
+// Complexity: O(C + len(others) + N*len(others)) on average, where C is the total map capacity
+// traversed or cleared during the call, counting repeated traversals. N is the
+// receiver's initial size.
 func (set *HashSet[T]) Difference(others ...*HashSet[T]) *HashSet[T] {
 	if len(others) == 0 {
 		return set.Clone()
@@ -206,7 +211,8 @@ func (set *HashSet[T]) Difference(others ...*HashSet[T]) *HashSet[T] {
 // SymmetricDifference returns a new set containing values present in an odd
 // number of the receiver and other operands. The receiver is not modified.
 //
-// Complexity: O(N + sum of operand lengths) on average.
+// Complexity: O(C + len(others)) on average, where C is the total map capacity
+// traversed or cleared during the call, counting repeated traversals.
 func (set *HashSet[T]) SymmetricDifference(others ...*HashSet[T]) *HashSet[T] {
 	if len(others) == 1 && others[0] == set {
 		return NewHashSet[T](0)
@@ -220,14 +226,16 @@ func (set *HashSet[T]) SymmetricDifference(others ...*HashSet[T]) *HashSet[T] {
 
 // Equal returns true if the receiver and other contain the same values.
 //
-// Complexity: O(N + other.Len()) on average.
+// Complexity: O(C) on average, where C is the total map capacity
+// traversed or cleared during the call, counting repeated traversals.
 func (set *HashSet[T]) Equal(other *HashSet[T]) bool {
 	return set == other || set.Len() == other.Len() && containsAll(set.values, other.values)
 }
 
 // IsSubset returns true if every receiver value is present in other.
 //
-// Complexity: O(N + other.Len()) on average.
+// Complexity: O(C) on average, where C is the total map capacity
+// traversed or cleared during the call, counting repeated traversals.
 func (set *HashSet[T]) IsSubset(other *HashSet[T]) bool {
 	return set == other || set.Len() <= other.Len() && containsAll(set.values, other.values)
 }
@@ -235,7 +243,8 @@ func (set *HashSet[T]) IsSubset(other *HashSet[T]) bool {
 // IsProperSubset returns true if the receiver is a subset of other and the two
 // operands are not equal.
 //
-// Complexity: O(N + other.Len()) on average.
+// Complexity: O(C) on average, where C is the total map capacity
+// traversed or cleared during the call, counting repeated traversals.
 func (set *HashSet[T]) IsProperSubset(other *HashSet[T]) bool {
 	return set.Len() < other.Len() && containsAll(set.values, other.values)
 }
@@ -243,7 +252,8 @@ func (set *HashSet[T]) IsProperSubset(other *HashSet[T]) bool {
 // IsSuperset returns true if every identity in other is present in the
 // receiver.
 //
-// Complexity: O(other.Len()) on average.
+// Complexity: O(C) on average, where C is the total map capacity
+// traversed or cleared during the call, counting repeated traversals.
 func (set *HashSet[T]) IsSuperset(other *HashSet[T]) bool {
 	return set == other || set.Len() >= other.Len() && containsAll(other.values, set.values)
 }
@@ -251,14 +261,16 @@ func (set *HashSet[T]) IsSuperset(other *HashSet[T]) bool {
 // IsProperSuperset returns true if the receiver is a superset of other and the
 // two operands are not equal.
 //
-// Complexity: O(N + other.Len()) on average.
+// Complexity: O(C) on average, where C is the total map capacity
+// traversed or cleared during the call, counting repeated traversals.
 func (set *HashSet[T]) IsProperSuperset(other *HashSet[T]) bool {
 	return set.Len() > other.Len() && containsAll(other.values, set.values)
 }
 
 // IsDisjoint returns true if the receiver and other share no value.
 //
-// Complexity: O(other.Len()) on average.
+// Complexity: O(C) on average, where C is the total map capacity
+// traversed or cleared during the call, counting repeated traversals.
 func (set *HashSet[T]) IsDisjoint(other *HashSet[T]) bool {
 	if set == other {
 		return set.IsEmpty()
@@ -276,7 +288,8 @@ func (set *HashSet[T]) IsDisjoint(other *HashSet[T]) bool {
 
 // UnionWith adds identities from every operand and returns how many were added.
 //
-// Complexity: O(sum of operand lengths) on average.
+// Complexity: O(C + len(others)) on average, where C is the total map capacity
+// traversed or cleared during the call, counting repeated traversals.
 func (set *HashSet[T]) UnionWith(others ...*HashSet[T]) (added int) {
 	for _, other := range others {
 		if other == set || other.IsEmpty() {
@@ -300,7 +313,9 @@ func (set *HashSet[T]) UnionWith(others ...*HashSet[T]) (added int) {
 // IntersectWith removes receiver identities absent from any operand and
 // returns how many were removed.
 //
-// Complexity: O(N * len(others) + sum of operand lengths) on average.
+// Complexity: O(C + len(others) + N*len(others)) on average, where C is the total map capacity
+// traversed or cleared during the call, counting repeated traversals. N is the
+// receiver's initial size.
 func (set *HashSet[T]) IntersectWith(others ...*HashSet[T]) int {
 	initial := set.Len()
 	if initial == 0 || len(others) == 0 {
@@ -339,7 +354,8 @@ func (set *HashSet[T]) IntersectWith(others ...*HashSet[T]) int {
 // DifferenceWith removes identities present in any operand and returns how
 // many were removed.
 //
-// Complexity: O(sum of operand lengths) on average.
+// Complexity: O(C + len(others)) on average, where C is the total map capacity
+// traversed or cleared during the call, counting repeated traversals.
 func (set *HashSet[T]) DifferenceWith(others ...*HashSet[T]) int {
 	initial := set.Len()
 	for _, other := range others {
@@ -360,7 +376,8 @@ func (set *HashSet[T]) DifferenceWith(others ...*HashSet[T]) int {
 // SymmetricDifferenceWith toggles identities present in an odd number of
 // operands and returns how many receiver memberships changed.
 //
-// Complexity: O(sum of operand lengths) on average.
+// Complexity: O(C + len(others)) on average, where C is the total map capacity
+// traversed or cleared during the call, counting repeated traversals.
 func (set *HashSet[T]) SymmetricDifferenceWith(others ...*HashSet[T]) int {
 	if len(others) == 0 {
 		return 0

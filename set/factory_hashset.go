@@ -83,5 +83,7 @@ func HashSetFrom[T comparable](data []T) *HashSet[T] { return set.NewHashSetFrom
 //	Clear()            O(C)
 //	MarshalJSON()      O(C)
 //
-// Complexity: O(N) on average, where N is the number of values yielded by seq.
+// The bound excludes the cost of traversing seq.
+//
+// Complexity: O(number of yielded values) Amortized on average.
 func HashSetFromSeq[T comparable](seq iter.Seq[T]) *HashSet[T] { return set.NewHashSetFromSeq(seq) }

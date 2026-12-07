@@ -10,6 +10,10 @@ import (
 // Union returns an independent set containing the identities in any operand
 // under hasher. It preserves the first value encountered for each identity.
 // It panics if hasher is nil.
+//
+// Complexity: O(C + len(others)) Amortized on average, where C is the total
+// cost of traversing the operands. See the package
+// documentation for the complexity assumptions.
 func Union[T any](hasher maphash.Hasher[T], first Readonly[T], others ...Readonly[T]) *CustomHashSet[T] {
 	checkHasher(hasher)
 	if len(others) == 0 {
@@ -26,6 +30,10 @@ func Union[T any](hasher maphash.Hasher[T], first Readonly[T], others ...Readonl
 // Intersection returns an independent set containing the identities common to
 // all operands under hasher. Representatives come from first. It panics if
 // hasher is nil.
+//
+// Complexity: O(C + len(others) + N*len(others)) Amortized on average, where C is the total
+// cost of traversing the operands and N is first.Len(). See the package
+// documentation for the complexity assumptions.
 func Intersection[T any](hasher maphash.Hasher[T], first Readonly[T], others ...Readonly[T]) *CustomHashSet[T] {
 	checkHasher(hasher)
 	result := indexWithHasher(hasher, first)
@@ -41,6 +49,10 @@ func Intersection[T any](hasher maphash.Hasher[T], first Readonly[T], others ...
 
 // Difference returns an independent set containing the identities from first
 // that are absent from all other operands under hasher. It panics if hasher is nil.
+//
+// Complexity: O(C + len(others)) Amortized on average, where C is the total
+// cost of traversing the operands. See the package
+// documentation for the complexity assumptions.
 func Difference[T any](hasher maphash.Hasher[T], first Readonly[T], others ...Readonly[T]) *CustomHashSet[T] {
 	checkHasher(hasher)
 	result := indexWithHasher(hasher, first)
@@ -58,6 +70,10 @@ func Difference[T any](hasher maphash.Hasher[T], first Readonly[T], others ...Re
 // present in an odd number of operands under hasher. Each operand contributes
 // an identity at most once. The last operand to toggle an identity into the
 // result supplies its representative. It panics if hasher is nil.
+//
+// Complexity: O(C + len(others)) Amortized on average, where C is the total
+// cost of traversing the operands. See the package
+// documentation for the complexity assumptions.
 func SymmetricDifference[T any](hasher maphash.Hasher[T], first Readonly[T], others ...Readonly[T]) *CustomHashSet[T] {
 	checkHasher(hasher)
 	result := indexWithHasher(hasher, first)
@@ -69,6 +85,10 @@ func SymmetricDifference[T any](hasher maphash.Hasher[T], first Readonly[T], oth
 
 // Equal reports whether first and every additional operand contain the same
 // identities under hasher. It panics if hasher is nil.
+//
+// Complexity: O(C + len(others)) Amortized on average, where C is the total
+// cost of traversing the operands. See the package
+// documentation for the complexity assumptions.
 func Equal[T any](hasher maphash.Hasher[T], first Readonly[T], others ...Readonly[T]) bool {
 	checkHasher(hasher)
 	if len(others) == 0 {
@@ -86,6 +106,10 @@ func Equal[T any](hasher maphash.Hasher[T], first Readonly[T], others ...Readonl
 
 // IsSubset reports whether each identity in subset is also present in superset
 // under hasher. It panics if hasher is nil.
+//
+// Complexity: O(C) Amortized on average, where C is the total
+// cost of traversing the operands. See the package
+// documentation for the complexity assumptions.
 func IsSubset[T any](hasher maphash.Hasher[T], subset, superset Readonly[T]) bool {
 	checkHasher(hasher)
 	if subset.IsEmpty() {
@@ -101,6 +125,10 @@ func IsSubset[T any](hasher maphash.Hasher[T], subset, superset Readonly[T]) boo
 
 // IsProperSubset reports whether superset contains every identity in subset
 // and at least one additional identity under hasher. It panics if hasher is nil.
+//
+// Complexity: O(C) Amortized on average, where C is the total
+// cost of traversing the operands. See the package
+// documentation for the complexity assumptions.
 func IsProperSubset[T any](hasher maphash.Hasher[T], subset, superset Readonly[T]) bool {
 	checkHasher(hasher)
 	return set.CustomHashSetProperSubsetSeq(indexWithHasher(hasher, subset), superset.Len(), superset.All())
@@ -108,12 +136,20 @@ func IsProperSubset[T any](hasher maphash.Hasher[T], subset, superset Readonly[T
 
 // IsSuperset reports whether superset contains every identity in subset
 // under hasher. It panics if hasher is nil.
+//
+// Complexity: O(C) Amortized on average, where C is the total
+// cost of traversing the operands. See the package
+// documentation for the complexity assumptions.
 func IsSuperset[T any](hasher maphash.Hasher[T], superset, subset Readonly[T]) bool {
 	return IsSubset(hasher, subset, superset)
 }
 
 // IsProperSuperset reports whether superset contains every identity in subset
 // and at least one additional identity under hasher. It panics if hasher is nil.
+//
+// Complexity: O(C) Amortized on average, where C is the total
+// cost of traversing the operands. See the package
+// documentation for the complexity assumptions.
 func IsProperSuperset[T any](hasher maphash.Hasher[T], superset, subset Readonly[T]) bool {
 	return IsProperSubset(hasher, subset, superset)
 }
@@ -121,6 +157,10 @@ func IsProperSuperset[T any](hasher maphash.Hasher[T], superset, subset Readonly
 // IsDisjoint reports whether first and every additional operand are pairwise
 // disjoint under hasher. Repeated identities within one operand are allowed.
 // It panics if hasher is nil.
+//
+// Complexity: O(C + len(others)) Amortized on average, where C is the total
+// cost of traversing the operands. See the package
+// documentation for the complexity assumptions.
 func IsDisjoint[T any](hasher maphash.Hasher[T], first Readonly[T], others ...Readonly[T]) bool {
 	checkHasher(hasher)
 	if len(others) == 0 {

@@ -31,8 +31,8 @@ func checkHasher[T any](hasher maphash.Hasher[T]) {
 // remain stable while a value belongs to the set.
 //
 // N is the number of values in the set and C is the number of allocated map
-// slots. B is the largest bucket length, H is the cost of hashing a value,
-// and E is the cost of an equality check between two values.
+// slots. Bounds assume constant-time hashing and equality and bounded average
+// collision buckets. JSON encoding costs depend on the values.
 //
 // Performance Summary (Time Complexity):
 //
@@ -42,9 +42,9 @@ func checkHasher[T any](hasher maphash.Hasher[T]) {
 //	Len()              O(1)
 //	All()              O(C + N)
 //	Enumerate()        O(C + N)
-//	Contains(x)        O(1 + H + B*E) on average
-//	Add(xs... T)       O(len(xs) * (1 + H + B*E)) on average
-//	Remove(xs... T)    O(len(xs) * (1 + H + B*E)) on average
+//	Contains(x)        O(1) on average
+//	Add(xs... T)       O(len(xs)) on average
+//	Remove(xs... T)    O(len(xs)) on average
 //	Clear()            O(C)
 //	MarshalJSON()      O(C + N)
 //
@@ -58,8 +58,8 @@ func NewCustomHashSet[T any](hasher maphash.Hasher[T], capacity int) *CustomHash
 // the first representative for each identity. It panics if hasher is nil.
 //
 // N is the number of values in the set and C is the number of allocated map
-// slots. B is the largest bucket length, H is the cost of hashing a value,
-// and E is the cost of an equality check between two values.
+// slots. Bounds assume constant-time hashing and equality and bounded average
+// collision buckets. JSON encoding costs depend on the values.
 //
 // Performance Summary (Time Complexity):
 //
@@ -69,13 +69,13 @@ func NewCustomHashSet[T any](hasher maphash.Hasher[T], capacity int) *CustomHash
 //	Len()              O(1)
 //	All()              O(C + N)
 //	Enumerate()        O(C + N)
-//	Contains(x)        O(1 + H + B*E) on average
-//	Add(xs... T)       O(len(xs) * (1 + H + B*E)) on average
-//	Remove(xs... T)    O(len(xs) * (1 + H + B*E)) on average
+//	Contains(x)        O(1) on average
+//	Add(xs... T)       O(len(xs)) on average
+//	Remove(xs... T)    O(len(xs)) on average
 //	Clear()            O(C)
 //	MarshalJSON()      O(C + N)
 //
-// Complexity: O(len(data) * (1 + H + B*E)) on average.
+// Complexity: O(len(data)) Amortized on average.
 func CustomHashSetFrom[T any](hasher maphash.Hasher[T], data []T) *CustomHashSet[T] {
 	result := NewCustomHashSet(hasher, len(data))
 	result.Add(data...)
@@ -86,8 +86,8 @@ func CustomHashSetFrom[T any](hasher maphash.Hasher[T], data []T) *CustomHashSet
 // each identity. It panics if hasher is nil.
 //
 // N is the number of values in the set and C is the number of allocated map
-// slots. B is the largest bucket length, H is the cost of hashing a value,
-// and E is the cost of an equality check between two values.
+// slots. Bounds assume constant-time hashing and equality and bounded average
+// collision buckets. JSON encoding costs depend on the values.
 //
 // Performance Summary (Time Complexity):
 //
@@ -97,13 +97,15 @@ func CustomHashSetFrom[T any](hasher maphash.Hasher[T], data []T) *CustomHashSet
 //	Len()              O(1)
 //	All()              O(C + N)
 //	Enumerate()        O(C + N)
-//	Contains(x)        O(1 + H + B*E) on average
-//	Add(xs... T)       O(len(xs) * (1 + H + B*E)) on average
-//	Remove(xs... T)    O(len(xs) * (1 + H + B*E)) on average
+//	Contains(x)        O(1) on average
+//	Add(xs... T)       O(len(xs)) on average
+//	Remove(xs... T)    O(len(xs)) on average
 //	Clear()            O(C)
 //	MarshalJSON()      O(C + N)
 //
-// Complexity: O(number of yielded values * (1 + H + B*E)) on average.
+// The bound excludes the cost of traversing seq.
+//
+// Complexity: O(number of yielded values) Amortized on average.
 func CustomHashSetFromSeq[T any](hasher maphash.Hasher[T], seq iter.Seq[T]) *CustomHashSet[T] {
 	checkHasher(hasher)
 	return set.NewCustomHashSetFromSeq(hasher, 0, seq)
