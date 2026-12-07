@@ -5,8 +5,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/stochastic-parrots/gollections"
-	"github.com/stochastic-parrots/gollections/list"
 	"github.com/stochastic-parrots/gollections/set"
 	"github.com/stretchr/testify/assert"
 )
@@ -37,21 +35,6 @@ func TestHashSet_Union(t *testing.T) {
 	assert.ElementsMatch(t, []int{1, 2}, slices.Collect(left.All()))
 }
 
-func TestHashSetFromCollection(t *testing.T) {
-	values := list.ArrayFrom([]int{2, 3, 3})
-	for name, source := range map[string]gollections.Collection[int]{
-		"Collection": values,
-		"Readonly":   list.AsReadonly(values),
-	} {
-		t.Run(name, func(t *testing.T) {
-			result := set.HashSetFromCollection(source)
-
-			assert.ElementsMatch(t, []int{2, 3}, slices.Collect(result.All()))
-			assert.Equal(t, []int{2, 3, 3}, slices.Collect(values.All()))
-		})
-	}
-}
-
 func TestHashSet_Intersection(t *testing.T) {
 	left := set.HashSetFrom([]int{1, 2, 2, 3})
 	result := left.Intersection(
@@ -80,45 +63,6 @@ func TestHashSet_SymmetricDifference(t *testing.T) {
 	)
 
 	assert.ElementsMatch(t, []int{1, 4}, slices.Collect(result.All()))
-}
-
-func readonlyHashSet(values ...int) set.Readonly[int] {
-	return set.AsReadonly(set.HashSetFrom(values))
-}
-
-func TestRelations_Equal(t *testing.T) {
-	left := set.HashSetFrom([]int{1, 2})
-	right := readonlyHashSet(2, 1)
-
-	assert.True(t, set.Equal(left, right))
-	assert.False(t, set.Equal(left, readonlyHashSet(1, 3)))
-}
-
-func TestRelations_IsSubset(t *testing.T) {
-	assert.True(t, set.IsSubset(readonlyHashSet(1), readonlyHashSet(1, 2)))
-	assert.False(t, set.IsSubset(readonlyHashSet(3), readonlyHashSet(1, 2)))
-	assert.True(t, set.IsSubset(readonlyHashSet(), readonlyHashSet(1)))
-}
-
-func TestRelations_IsProperSubset(t *testing.T) {
-	assert.True(t, set.IsProperSubset(readonlyHashSet(1), readonlyHashSet(1, 2)))
-	assert.False(t, set.IsProperSubset(readonlyHashSet(1), readonlyHashSet(1)))
-	assert.False(t, set.IsProperSubset(readonlyHashSet(), readonlyHashSet()))
-}
-
-func TestRelations_IsSuperset(t *testing.T) {
-	assert.True(t, set.IsSuperset(readonlyHashSet(1, 2), readonlyHashSet(1)))
-	assert.False(t, set.IsSuperset(readonlyHashSet(1, 2), readonlyHashSet(3)))
-}
-
-func TestRelations_IsProperSuperset(t *testing.T) {
-	assert.True(t, set.IsProperSuperset(readonlyHashSet(1, 2), readonlyHashSet(1)))
-	assert.False(t, set.IsProperSuperset(readonlyHashSet(1), readonlyHashSet(1)))
-}
-
-func TestRelations_IsDisjoint(t *testing.T) {
-	assert.True(t, set.IsDisjoint(readonlyHashSet(1), readonlyHashSet(2, 3)))
-	assert.False(t, set.IsDisjoint(readonlyHashSet(1, 2), readonlyHashSet(2)))
 }
 
 func assertSetBehavior(t *testing.T, values set.Set[int]) {

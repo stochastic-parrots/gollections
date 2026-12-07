@@ -11,7 +11,7 @@ func benchmarkRecordID(value benchmarkRecord) int {
 	return value.ID
 }
 
-func BenchmarkKeyedHashSet_AddBatch(b *testing.B) {
+func BenchmarkCustomHashSet_AddBatch(b *testing.B) {
 	const size = 10_000
 	values := make([]benchmarkRecord, size)
 	for idx := range values {
@@ -21,19 +21,19 @@ func BenchmarkKeyedHashSet_AddBatch(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		b.StopTimer()
-		set := NewKeyedHashSet(size, benchmarkRecordID)
+		set := NewCustomHashSet(testHasher(benchmarkRecordID), size)
 		b.StartTimer()
 		set.Add(values...)
 	}
 }
 
-func BenchmarkKeyedHashSet_Contains(b *testing.B) {
+func BenchmarkCustomHashSet_Contains(b *testing.B) {
 	const size = 10_000
 	values := make([]benchmarkRecord, size)
 	for idx := range values {
 		values[idx] = benchmarkRecord{ID: idx}
 	}
-	set := NewKeyedHashSetFromSlice(values, benchmarkRecordID)
+	set := customHashSetFrom(values, benchmarkRecordID)
 
 	b.ReportAllocs()
 	for b.Loop() {
@@ -41,7 +41,7 @@ func BenchmarkKeyedHashSet_Contains(b *testing.B) {
 	}
 }
 
-func BenchmarkKeyedHashSet_Remove(b *testing.B) {
+func BenchmarkCustomHashSet_Remove(b *testing.B) {
 	const size = 10_000
 	values := make([]benchmarkRecord, size)
 	for idx := range values {
@@ -51,7 +51,7 @@ func BenchmarkKeyedHashSet_Remove(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		b.StopTimer()
-		set := NewKeyedHashSetFromSlice(values, benchmarkRecordID)
+		set := customHashSetFrom(values, benchmarkRecordID)
 		b.StartTimer()
 		for _, value := range values {
 			set.Remove(value)
@@ -59,7 +59,7 @@ func BenchmarkKeyedHashSet_Remove(b *testing.B) {
 	}
 }
 
-func BenchmarkKeyedHashSet_RemoveBatch(b *testing.B) {
+func BenchmarkCustomHashSet_RemoveBatch(b *testing.B) {
 	const size = 10_000
 	values := make([]benchmarkRecord, size)
 	for idx := range values {
@@ -69,19 +69,19 @@ func BenchmarkKeyedHashSet_RemoveBatch(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		b.StopTimer()
-		set := NewKeyedHashSetFromSlice(values, benchmarkRecordID)
+		set := customHashSetFrom(values, benchmarkRecordID)
 		b.StartTimer()
 		set.Remove(values...)
 	}
 }
 
-func BenchmarkKeyedHashSet_Clone(b *testing.B) {
+func BenchmarkCustomHashSet_Clone(b *testing.B) {
 	const size = 10_000
 	values := make([]benchmarkRecord, size)
 	for idx := range values {
 		values[idx] = benchmarkRecord{ID: idx}
 	}
-	set := NewKeyedHashSetFromSlice(values, benchmarkRecordID)
+	set := customHashSetFrom(values, benchmarkRecordID)
 
 	b.ReportAllocs()
 	for b.Loop() {
@@ -89,8 +89,8 @@ func BenchmarkKeyedHashSet_Clone(b *testing.B) {
 	}
 }
 
-func BenchmarkKeyedHashSet_Union(b *testing.B) {
-	left, right := benchmarkKeyedHashSets()
+func BenchmarkCustomHashSet_Union(b *testing.B) {
+	left, right := benchmarkCustomHashSets()
 
 	b.ReportAllocs()
 	for b.Loop() {
@@ -98,8 +98,8 @@ func BenchmarkKeyedHashSet_Union(b *testing.B) {
 	}
 }
 
-func BenchmarkKeyedHashSet_UnionSelf(b *testing.B) {
-	set, _ := benchmarkKeyedHashSets()
+func BenchmarkCustomHashSet_UnionSelf(b *testing.B) {
+	set, _ := benchmarkCustomHashSets()
 
 	b.ReportAllocs()
 	for b.Loop() {
@@ -107,8 +107,8 @@ func BenchmarkKeyedHashSet_UnionSelf(b *testing.B) {
 	}
 }
 
-func BenchmarkKeyedHashSet_UnionWith(b *testing.B) {
-	left, right := benchmarkKeyedHashSets()
+func BenchmarkCustomHashSet_UnionWith(b *testing.B) {
+	left, right := benchmarkCustomHashSets()
 
 	b.ReportAllocs()
 	for b.Loop() {
@@ -119,24 +119,21 @@ func BenchmarkKeyedHashSet_UnionWith(b *testing.B) {
 	}
 }
 
-func BenchmarkKeyedHashSet_UnionWithPreallocated(b *testing.B) {
-	left, right := benchmarkKeyedHashSets()
+func BenchmarkCustomHashSet_UnionWithPreallocated(b *testing.B) {
+	left, right := benchmarkCustomHashSets()
 
 	b.ReportAllocs()
 	for b.Loop() {
 		b.StopTimer()
-		set := NewKeyedHashSet(
-			left.Len()+right.Len(),
-			benchmarkRecordID,
-		)
+		set := NewCustomHashSet(testHasher(benchmarkRecordID), left.Len()+right.Len())
 		set.UnionWith(left)
 		b.StartTimer()
 		set.UnionWith(right)
 	}
 }
 
-func BenchmarkKeyedHashSet_Intersection(b *testing.B) {
-	left, right := benchmarkKeyedHashSets()
+func BenchmarkCustomHashSet_Intersection(b *testing.B) {
+	left, right := benchmarkCustomHashSets()
 
 	b.ReportAllocs()
 	for b.Loop() {
@@ -144,8 +141,8 @@ func BenchmarkKeyedHashSet_Intersection(b *testing.B) {
 	}
 }
 
-func BenchmarkKeyedHashSet_IntersectionSelf(b *testing.B) {
-	set, _ := benchmarkKeyedHashSets()
+func BenchmarkCustomHashSet_IntersectionSelf(b *testing.B) {
+	set, _ := benchmarkCustomHashSets()
 
 	b.ReportAllocs()
 	for b.Loop() {
@@ -153,8 +150,8 @@ func BenchmarkKeyedHashSet_IntersectionSelf(b *testing.B) {
 	}
 }
 
-func BenchmarkKeyedHashSet_IntersectWith(b *testing.B) {
-	left, right := benchmarkKeyedHashSets()
+func BenchmarkCustomHashSet_IntersectWith(b *testing.B) {
+	left, right := benchmarkCustomHashSets()
 
 	b.ReportAllocs()
 	for b.Loop() {
@@ -165,8 +162,8 @@ func BenchmarkKeyedHashSet_IntersectWith(b *testing.B) {
 	}
 }
 
-func BenchmarkKeyedHashSet_Difference(b *testing.B) {
-	left, right := benchmarkKeyedHashSets()
+func BenchmarkCustomHashSet_Difference(b *testing.B) {
+	left, right := benchmarkCustomHashSets()
 
 	b.ReportAllocs()
 	for b.Loop() {
@@ -174,8 +171,8 @@ func BenchmarkKeyedHashSet_Difference(b *testing.B) {
 	}
 }
 
-func BenchmarkKeyedHashSet_DifferenceSelf(b *testing.B) {
-	set, _ := benchmarkKeyedHashSets()
+func BenchmarkCustomHashSet_DifferenceSelf(b *testing.B) {
+	set, _ := benchmarkCustomHashSets()
 
 	b.ReportAllocs()
 	for b.Loop() {
@@ -183,8 +180,8 @@ func BenchmarkKeyedHashSet_DifferenceSelf(b *testing.B) {
 	}
 }
 
-func BenchmarkKeyedHashSet_DifferenceWith(b *testing.B) {
-	left, right := benchmarkKeyedHashSets()
+func BenchmarkCustomHashSet_DifferenceWith(b *testing.B) {
+	left, right := benchmarkCustomHashSets()
 
 	b.ReportAllocs()
 	for b.Loop() {
@@ -195,8 +192,8 @@ func BenchmarkKeyedHashSet_DifferenceWith(b *testing.B) {
 	}
 }
 
-func BenchmarkKeyedHashSet_SymmetricDifference(b *testing.B) {
-	left, right := benchmarkKeyedHashSets()
+func BenchmarkCustomHashSet_SymmetricDifference(b *testing.B) {
+	left, right := benchmarkCustomHashSets()
 
 	b.ReportAllocs()
 	for b.Loop() {
@@ -204,8 +201,8 @@ func BenchmarkKeyedHashSet_SymmetricDifference(b *testing.B) {
 	}
 }
 
-func BenchmarkKeyedHashSet_SymmetricDifferenceSelf(b *testing.B) {
-	set, _ := benchmarkKeyedHashSets()
+func BenchmarkCustomHashSet_SymmetricDifferenceSelf(b *testing.B) {
+	set, _ := benchmarkCustomHashSets()
 
 	b.ReportAllocs()
 	for b.Loop() {
@@ -213,8 +210,8 @@ func BenchmarkKeyedHashSet_SymmetricDifferenceSelf(b *testing.B) {
 	}
 }
 
-func BenchmarkKeyedHashSet_SymmetricDifferenceWith(b *testing.B) {
-	left, right := benchmarkKeyedHashSets()
+func BenchmarkCustomHashSet_SymmetricDifferenceWith(b *testing.B) {
+	left, right := benchmarkCustomHashSets()
 
 	b.ReportAllocs()
 	for b.Loop() {
@@ -225,8 +222,8 @@ func BenchmarkKeyedHashSet_SymmetricDifferenceWith(b *testing.B) {
 	}
 }
 
-func BenchmarkKeyedHashSet_Equal(b *testing.B) {
-	left, _ := benchmarkKeyedHashSets()
+func BenchmarkCustomHashSet_Equal(b *testing.B) {
+	left, _ := benchmarkCustomHashSets()
 	equal := left.Clone()
 
 	b.ReportAllocs()
@@ -235,8 +232,8 @@ func BenchmarkKeyedHashSet_Equal(b *testing.B) {
 	}
 }
 
-func BenchmarkKeyedHashSet_EqualSelf(b *testing.B) {
-	set, _ := benchmarkKeyedHashSets()
+func BenchmarkCustomHashSet_EqualSelf(b *testing.B) {
+	set, _ := benchmarkCustomHashSets()
 
 	b.ReportAllocs()
 	for b.Loop() {
@@ -244,8 +241,8 @@ func BenchmarkKeyedHashSet_EqualSelf(b *testing.B) {
 	}
 }
 
-func BenchmarkKeyedHashSet_IsSubset(b *testing.B) {
-	left, superset := benchmarkKeyedHashSubset()
+func BenchmarkCustomHashSet_IsSubset(b *testing.B) {
+	left, superset := benchmarkHashedSubset()
 
 	b.ReportAllocs()
 	for b.Loop() {
@@ -253,8 +250,8 @@ func BenchmarkKeyedHashSet_IsSubset(b *testing.B) {
 	}
 }
 
-func BenchmarkKeyedHashSet_IsProperSubset(b *testing.B) {
-	left, superset := benchmarkKeyedHashSubset()
+func BenchmarkCustomHashSet_IsProperSubset(b *testing.B) {
+	left, superset := benchmarkHashedSubset()
 
 	b.ReportAllocs()
 	for b.Loop() {
@@ -262,8 +259,8 @@ func BenchmarkKeyedHashSet_IsProperSubset(b *testing.B) {
 	}
 }
 
-func BenchmarkKeyedHashSet_IsSuperset(b *testing.B) {
-	subset, superset := benchmarkKeyedHashSubset()
+func BenchmarkCustomHashSet_IsSuperset(b *testing.B) {
+	subset, superset := benchmarkHashedSubset()
 
 	b.ReportAllocs()
 	for b.Loop() {
@@ -271,8 +268,8 @@ func BenchmarkKeyedHashSet_IsSuperset(b *testing.B) {
 	}
 }
 
-func BenchmarkKeyedHashSet_IsProperSuperset(b *testing.B) {
-	subset, superset := benchmarkKeyedHashSubset()
+func BenchmarkCustomHashSet_IsProperSuperset(b *testing.B) {
+	subset, superset := benchmarkHashedSubset()
 
 	b.ReportAllocs()
 	for b.Loop() {
@@ -280,7 +277,7 @@ func BenchmarkKeyedHashSet_IsProperSuperset(b *testing.B) {
 	}
 }
 
-func BenchmarkKeyedHashSet_IsDisjoint(b *testing.B) {
+func BenchmarkCustomHashSet_IsDisjoint(b *testing.B) {
 	const size = 10_000
 	leftValues := make([]benchmarkRecord, size)
 	rightValues := make([]benchmarkRecord, size)
@@ -288,8 +285,8 @@ func BenchmarkKeyedHashSet_IsDisjoint(b *testing.B) {
 		leftValues[idx] = benchmarkRecord{ID: idx}
 		rightValues[idx] = benchmarkRecord{ID: idx + size}
 	}
-	left := NewKeyedHashSetFromSlice(leftValues, benchmarkRecordID)
-	right := NewKeyedHashSetFromSlice(rightValues, benchmarkRecordID)
+	left := customHashSetFrom(leftValues, benchmarkRecordID)
+	right := customHashSetFrom(rightValues, benchmarkRecordID)
 
 	b.ReportAllocs()
 	for b.Loop() {
@@ -297,9 +294,9 @@ func BenchmarkKeyedHashSet_IsDisjoint(b *testing.B) {
 	}
 }
 
-func benchmarkKeyedHashSets() (
-	*KeyedHashSet[benchmarkRecord, int],
-	*KeyedHashSet[benchmarkRecord, int],
+func benchmarkCustomHashSets() (
+	*CustomHashSet[benchmarkRecord],
+	*CustomHashSet[benchmarkRecord],
 ) {
 	const size = 10_000
 	leftValues := make([]benchmarkRecord, size)
@@ -308,13 +305,13 @@ func benchmarkKeyedHashSets() (
 		leftValues[idx] = benchmarkRecord{ID: idx}
 		rightValues[idx] = benchmarkRecord{ID: idx + size/2}
 	}
-	return NewKeyedHashSetFromSlice(leftValues, benchmarkRecordID),
-		NewKeyedHashSetFromSlice(rightValues, benchmarkRecordID)
+	return customHashSetFrom(leftValues, benchmarkRecordID),
+		customHashSetFrom(rightValues, benchmarkRecordID)
 }
 
-func benchmarkKeyedHashSubset() (
-	*KeyedHashSet[benchmarkRecord, int],
-	*KeyedHashSet[benchmarkRecord, int],
+func benchmarkHashedSubset() (
+	*CustomHashSet[benchmarkRecord],
+	*CustomHashSet[benchmarkRecord],
 ) {
 	const size = 10_000
 	subsetValues := make([]benchmarkRecord, size)
@@ -325,6 +322,6 @@ func benchmarkKeyedHashSubset() (
 	for idx := range supersetValues {
 		supersetValues[idx] = benchmarkRecord{ID: idx}
 	}
-	return NewKeyedHashSetFromSlice(subsetValues, benchmarkRecordID),
-		NewKeyedHashSetFromSlice(supersetValues, benchmarkRecordID)
+	return customHashSetFrom(subsetValues, benchmarkRecordID),
+		customHashSetFrom(supersetValues, benchmarkRecordID)
 }

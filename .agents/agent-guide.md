@@ -5,7 +5,7 @@ Use this file to orient quickly, then rely on
 
 ## Repository Snapshot
 
-- `gollections` is a Go 1.24 generic collections' library.
+- `gollections` is a Go 1.27 generic collections' library.
 - Root package interfaces are read-only contracts: `Collection[T]` and
   `Map[K, V]`.
 - Public mutable APIs live in focused packages such as `list`, `sortedlist`,

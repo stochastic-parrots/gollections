@@ -1,9 +1,11 @@
 package set_test
 
 import (
-	"cmp"
+	"bytes"
 	"fmt"
+	"hash/maphash"
 	"slices"
+	"strings"
 
 	"github.com/stochastic-parrots/gollections/list"
 	"github.com/stochastic-parrots/gollections/set"
@@ -28,45 +30,41 @@ func ExampleNewHashSet() {
 	// false
 }
 
-func ExampleNewKeyedHashSet() {
-	type user struct {
-		ID    int
-		Name  string
-		Roles []string
-	}
+type bytesHasher struct{}
 
-	users := set.NewKeyedHashSet(func(value user) int { return value.ID }, 0)
-	added := users.Add(
-		user{ID: 2, Name: "Grace", Roles: []string{"admin"}},
-		user{ID: 1, Name: "Ada", Roles: []string{"author"}},
-		user{ID: 1, Name: "duplicate"},
-	)
-	fmt.Println("added:", added)
+func (bytesHasher) Hash(hash *maphash.Hash, value []byte) { _, _ = hash.Write(value) }
 
-	ordered := slices.SortedFunc(users.All(), func(left, right user) int {
-		return cmp.Compare(left.ID, right.ID)
-	})
-	for _, value := range ordered {
-		fmt.Println(value.ID, value.Name, value.Roles)
-	}
+func (bytesHasher) Equal(left, right []byte) bool { return bytes.Equal(left, right) }
+
+func ExampleNewCustomHashSet() {
+	values := set.NewCustomHashSet(bytesHasher{}, 2)
+	fmt.Println(values.Add([]byte("go"), []byte("collections"), []byte("go")))
+	fmt.Println(values.Contains([]byte("go")))
+	fmt.Println(values.Remove([]byte("go")))
 
 	// Output:
-	// added: 2
-	// 1 Ada [author]
-	// 2 Grace [admin]
+	// 2
+	// true
+	// 1
 }
 
-func ExampleEqualBy() {
-	type user struct {
-		ID   int
-		Name string
-	}
+type lowercaseHasher struct{}
 
-	byName := func(value user) string { return value.Name }
-	left := set.KeyedHashSetFrom(byName, []user{{ID: 1, Name: "Ada"}})
-	right := set.KeyedHashSetFrom(byName, []user{{ID: 1, Name: "Ada Lovelace"}})
+func (lowercaseHasher) Hash(hash *maphash.Hash, value string) {
+	_, _ = hash.WriteString(strings.ToLower(value))
+}
 
-	fmt.Println(set.EqualBy(func(value user) int { return value.ID }, left, right))
+func (lowercaseHasher) Equal(left, right string) bool {
+	// Compare the same lowercase representation used by Hash.
+	left, right = strings.ToLower(left), strings.ToLower(right)
+	return left == right
+}
+
+func ExampleEqual() {
+	hasher := lowercaseHasher{}
+	left := set.HashSetFrom([]string{"Go"})
+	right := set.CustomHashSetFrom(hasher, []string{"go"})
+	fmt.Println(set.Equal(hasher, left, right))
 
 	// Output:
 	// true
@@ -86,9 +84,21 @@ func ExampleHashSet_Union() {
 	// [1 2 3]
 }
 
-func ExampleHashSetFromCollection() {
+func ExampleUnion() {
+	byLowercase := lowercaseHasher{}
+	left := set.HashSetFrom([]string{"Go"})
+	right := set.CustomHashSetFrom(byLowercase, []string{"go", "maps"})
+
+	result := set.Union(byLowercase, left, set.AsReadonly(right))
+	fmt.Println(slices.Sorted(result.All()))
+
+	// Output:
+	// [Go maps]
+}
+
+func ExampleHashSetFromSeq() {
 	values := list.ArrayFrom([]int{1, 2, 2})
-	result := set.HashSetFromCollection(list.AsReadonly(values))
+	result := set.HashSetFromSeq(values.All())
 
 	fmt.Println(slices.Sorted(result.All()))
 

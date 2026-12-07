@@ -9,7 +9,7 @@ the relevant sections below.
 
 ## Project Shape
 
-- The module targets Go 1.24 and uses standard iterator APIs from `iter`.
+- The module targets Go 1.27 and uses standard iterator APIs from `iter`.
 - The root package exposes shared read-only capability contracts:
   - `Collection[T]` for value collections.
   - `Map[K, V]` for key-value structures.
@@ -125,13 +125,13 @@ alias and constructor from the public package.
   `sortedlist`, `deque`, `set`, `heap`, `prioritymap`.
 - Public concrete type aliases use the data-structure name:
   `ArrayList`, `LinkedList`, `ArraySortedList`, `ArrayDeque`, `LinkedDeque`,
-  `HashSet`, `KeyedHashSet`, `BinaryHeap`, `BinaryHeapPriorityMap`,
+  `HashSet`, `CustomHashSet`, `BinaryHeap`, `BinaryHeapPriorityMap`,
   `PairingHeapPriorityMap`, `RadixHeapPriorityMap`.
 - Concrete aliases always name structs. Constructors return
   pointers explicitly; do not hide pointer semantics inside an alias.
 - Internal implementation types include their backing strategy:
   `ArrayList`, `DoubleLinkedList`, `ArraySortedList`, `RingBufferDeque`,
-  `HashSet`, `KeyedHashSet`, `BinaryHeap`, `BinaryPriorityMap`,
+  `HashSet`, `CustomHashSet`, `BinaryHeap`, `BinaryPriorityMap`,
   `PairingPriorityMap`, `RadixPriorityMap`.
 - Constructors use predictable prefixes:
   - `New...` creates an empty structure.
@@ -165,7 +165,7 @@ alias and constructor from the public package.
   `ArrayClone`, and `ArrayFromSeq`; `NewLinked`, `LinkedFrom`, and
   `LinkedFromSeq`; `NewBinary`, `BinaryFrom`, `BinaryClone`, and
   `BinaryFromSeq`; corresponding ordered and priority-map variants; and
-  `NewHashSet`/`NewKeyedHashSet` with their `From`/`FromSeq` variants.
+  `NewHashSet`/`NewCustomHashSet` with their `From`/`FromSeq` variants.
 - Configuration arguments precede capacity or input. Comparator and identity
   validation occurs when the direct constructor is called.
 - Every constructor has its own complete performance table and ends its doc
@@ -232,7 +232,7 @@ alias and constructor from the public package.
   iterator does not permit additional caller-driven mutation while it runs.
 - Destructive iterators such as `Drain` should stop immediately on either empty
   structure or `yield == false`.
-- Use simple `for range` loops over integer counts when targeting Go 1.24:
+- Use simple `for range` loops over integer counts:
   `for i := range capacity`.
 - Avoid reflection in collection implementations. Type switches are acceptable
   in constrained benchmark helpers where they are isolated from public hot
