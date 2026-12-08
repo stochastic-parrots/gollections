@@ -291,10 +291,10 @@ operation can take O(log N) time; `Reset` takes O(N).
 - `PairingHeapPriorityMap`: useful when priority improvements are frequent; each
   improvement does constant immediate heap-link work. Pop consolidates children
   later; use the conservative O(log N) amortized bound for mixed workloads.
-- `RadixHeapPriorityMap`: optimized for unsigned integer priorities where
-  popped priorities never decrease, such as Dijkstra with non-negative integer
-  edge weights. After `Pop` returns `p`, callers must never insert or update an
-  entry to a priority below `p`; this precondition is intentionally unchecked.
+- `RadixHeapPriorityMap`: optimized for non-negative integer priorities that
+  are popped in nondecreasing order, as in Dijkstra with non-negative integer
+  edge weights. After `Pop` returns `p`, insertions and updates must use a
+  priority of at least `p`. The heap leaves enforcement to the caller.
 
 ## Development
 
@@ -332,7 +332,7 @@ lines.
 
 ## Status
 
-The available packages are `list`, `sortedlist`, `deque`, `set`, `heap`, and
-`prioritymap`, plus `disjointset` for fixed integer ranges. `queue` and
-`stack` families are planned as focused APIs on top of the same collection
-foundations.
+The available packages are `list`, `sortedlist`, `deque`, `ring`, `set`,
+`heap`, and `prioritymap`, plus `disjointset` for fixed integer ranges.
+`queue` and `stack` families are planned as focused APIs on top of the same
+collection foundations.

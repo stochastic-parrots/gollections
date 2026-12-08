@@ -25,8 +25,9 @@ type Collection[T any] interface {
 	// Enumerate returns an iterator that yields both the zero-based iteration
 	// position and the element.
 	//
-	// Values are yielded in the same order as All. For unordered collections,
-	// the yielded position is not a stable index into the collection.
+	// For ordered collections, values follow the order documented for All.
+	// For unordered collections, the position applies only to the current
+	// traversal, and separate traversals may yield different orders.
 	// The collection must not be mutated while the iterator is running.
 	Enumerate() iter.Seq2[int, T]
 }
