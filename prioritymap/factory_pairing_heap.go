@@ -15,7 +15,8 @@ type PairingHeapPriorityMap[K comparable, P any] = prioritymap.PairingPriorityMa
 var _ PriorityMap[int, any] = &prioritymap.PairingPriorityMap[int, any]{}
 
 // NewPairingHeapFunc creates an indexed pairing-heap priority map with a stable
-// strict-weak-order predicate. Choose it when priority improvements are frequent.
+// strict-weak-order predicate. hasPriority(a, b) returns true when a has
+// higher priority than b. Choose it when priority improvements are frequent.
 // It panics for a nil predicate. The freelist retains at most capacity nodes;
 // zero capacity disables freelist retention.
 // An improvement performs a lookup, at most one cut, and one heap link, so its

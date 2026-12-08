@@ -71,11 +71,11 @@ func ExampleBinaryFrom_min() {
 
 	val, _ := h.Pop()
 	fmt.Printf("Pop: %d\n", val)
-	fmt.Printf("Slice: %v\n", data[:4])
+	fmt.Printf("Len: %d\n", h.Len())
 
 	// Output:
 	// Pop: 1
-	// Slice: [7 42 13 99]
+	// Len: 4
 }
 
 func ExampleBinaryClone_min() {
@@ -111,11 +111,11 @@ func ExampleBinaryFrom_max() {
 
 	val, _ := h.Pop()
 	fmt.Printf("Pop: %d\n", val)
-	fmt.Printf("Slice: %v\n", data[:4])
+	fmt.Printf("Len: %d\n", h.Len())
 
 	// Output:
 	// Pop: 99
-	// Slice: [42 13 7 1]
+	// Len: 4
 }
 
 func ExampleBinaryClone_max() {

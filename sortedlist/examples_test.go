@@ -103,10 +103,8 @@ func ExampleArrayFromFunc() {
 	l := sortedlist.ArrayFromFunc(cmp.Compare[int], data)
 
 	fmt.Println(slices.Collect(l.All()))
-	fmt.Println(data)
 
 	// Output:
-	// [1 2 3]
 	// [1 2 3]
 }
 

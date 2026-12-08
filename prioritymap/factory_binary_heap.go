@@ -15,7 +15,8 @@ type BinaryHeapPriorityMap[K comparable, P any] = prioritymap.BinaryPriorityMap[
 var _ PriorityMap[int, any] = &prioritymap.BinaryPriorityMap[int, any]{}
 
 // NewBinaryHeapFunc creates an indexed binary-heap priority map with a stable
-// strict-weak-order predicate. Choose it for predictable O(log N) updates.
+// strict-weak-order predicate. hasPriority(a, b) returns true when a has
+// higher priority than b. Choose it for predictable O(log N) updates.
 // It panics for a nil predicate. Lookup and Peek are O(1); updates and Pop are O(log N).
 //
 // N is the current number of entries (Len()). C is the number of allocated
