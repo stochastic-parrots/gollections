@@ -140,6 +140,52 @@ construction. `Clone` functions make independent shallow copies of slice
 storage. Linked `From` functions copy values into nodes. Set `From` functions
 copy values into map storage. `FromSeq` functions consume an iterator once.
 
+### Migrating from v1.0.0-beta.3
+
+The minimum Go version moves from 1.24 to 1.27 for the
+`hash/maphash.Hasher[T]` interface.
+
+| Package | beta.3 call | v1.0.0 call |
+|---------|-------------|-------------|
+| `heap` | `NewOrderedBinary(order, cap)` | `NewBinary(order, cap)` |
+| `heap` | `NewBinary(hasPriority, cap)` | `NewBinaryFunc(hasPriority, cap)` |
+| `sortedlist` | `NewOrderedArray(order, cap)` | `NewArray(order, cap)` |
+| `sortedlist` | `NewArray(compare, cap)` | `NewArrayFunc(compare, cap)` |
+| `prioritymap` | `NewOrderedBinaryHeap(order, cap)` | `NewBinaryHeap(order, cap)` |
+| `prioritymap` | `NewBinaryHeap(hasPriority, cap)` | `NewBinaryHeapFunc(hasPriority, cap)` |
+| `prioritymap` | `NewOrderedPairingHeap(order, cap)` | `NewPairingHeap(order, cap)` |
+| `prioritymap` | `NewPairingHeap(hasPriority, cap)` | `NewPairingHeapFunc(hasPriority, cap)` |
+
+For `heap` and `sortedlist`, apply the same naming rules to `From`, `Clone`,
+and `FromSeq`. For example, `OrderedBinaryFrom` becomes `BinaryFrom`, and the
+predicate-taking `BinaryFrom` becomes `BinaryFromFunc`. The arguments and
+slice ownership rules carry over.
+
+Use `set.CustomHashSet[T]` in place of `set.KeyedHashSet[T, K]`. To preserve
+identity based on your previous `keyOf` function, implement
+`maphash.Hasher[T]` so that `Hash` writes `keyOf(value)` with
+`maphash.WriteComparable` and `Equal` compares the two derived keys. See
+the [hasher example](set/examples_test.go) for the two methods.
+
+| beta.3 call | v1.0.0 call |
+|-------------|-------------|
+| `set.NewKeyedHashSet(keyOf, cap)` | `set.NewHashSetWithHasher(hasher, cap)` |
+| `set.KeyedHashSetFrom(keyOf, values)` | `set.HashSetFromWithHasher(hasher, values)` |
+| `set.KeyedHashSetFromSeq(keyOf, seq)` | `set.HashSetFromSeqWithHasher(hasher, seq)` |
+| `set.KeyedHashSetFromCollection(keyOf, c)` | `set.HashSetFromSeqWithHasher(hasher, c.All())` |
+| `set.KeyedHashSetFromMap(keyOf, m)` or `set.KeyedHashSetCloneMap(keyOf, m)` | `set.HashSetFromSeqWithHasher(hasher, maps.Values(m))` |
+| `set.HashSetFromCollection(c)` | `set.HashSetFromSeq(c.All())` |
+
+When constructing from a map, the new set copies its values into independent
+storage. Code that relied on `KeyedHashSetFromMap` sharing the map must direct
+membership changes through the set.
+
+Package-level set relations take a hasher as the first argument.
+For Go equality, use `set.Equal(maphash.ComparableHasher[T]{}, a, b)`.
+For a custom identity, change `set.EqualBy(a, b, keyOf)` to
+`set.Equal(hasher, a, b)` with the matching hasher. Apply the same change to
+the other package-level relations.
+
 ### Migration from factories
 
 | Package       | Previous factory calls                          | Direct constructors                                                                                                                   |
@@ -291,10 +337,10 @@ operation can take O(log N) time; `Reset` takes O(N).
 - `PairingHeapPriorityMap`: useful when priority improvements are frequent; each
   improvement does constant immediate heap-link work. Pop consolidates children
   later; use the conservative O(log N) amortized bound for mixed workloads.
-- `RadixHeapPriorityMap`: optimized for unsigned integer priorities where
-  popped priorities never decrease, such as Dijkstra with non-negative integer
-  edge weights. After `Pop` returns `p`, callers must never insert or update an
-  entry to a priority below `p`; this precondition is intentionally unchecked.
+- `RadixHeapPriorityMap`: optimized for non-negative integer priorities that
+  are popped in nondecreasing order, as in Dijkstra with non-negative integer
+  edge weights. After `Pop` returns `p`, insertions and updates must use a
+  priority of at least `p`. The heap leaves enforcement to the caller.
 
 ## Development
 
@@ -332,7 +378,7 @@ lines.
 
 ## Status
 
-The available packages are `list`, `sortedlist`, `deque`, `set`, `heap`, and
-`prioritymap`, plus `disjointset` for fixed integer ranges. `queue` and
-`stack` families are planned as focused APIs on top of the same collection
-foundations.
+The available packages are `list`, `sortedlist`, `deque`, `ring`, `set`,
+`heap`, and `prioritymap`, plus `disjointset` for fixed integer ranges.
+`queue` and `stack` families are planned as focused APIs on top of the same
+collection foundations.
