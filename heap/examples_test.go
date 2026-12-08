@@ -7,12 +7,12 @@ import (
 	"github.com/stochastic-parrots/gollections/heap"
 )
 
-func ExampleNewBinary() {
+func ExampleNewBinaryFunc() {
 	byLength := func(a, b string) bool {
 		return len(a) < len(b)
 	}
 
-	h := heap.NewBinary(byLength, 0)
+	h := heap.NewBinaryFunc(byLength, 0)
 	h.Push("apple", "kiwi", "banana", "pear")
 
 	for !h.IsEmpty() {
@@ -24,9 +24,9 @@ func ExampleNewBinary() {
 	// kiwi pear apple banana
 }
 
-func ExampleBinaryFrom() {
+func ExampleBinaryFromFunc() {
 	data := []int{10, 50, 5, 1}
-	h := heap.BinaryFrom(cmp.Less[int], data)
+	h := heap.BinaryFromFunc(cmp.Less[int], data)
 
 	for !h.IsEmpty() {
 		val, _ := h.Pop()
@@ -37,9 +37,9 @@ func ExampleBinaryFrom() {
 	// 1 5 10 50
 }
 
-func ExampleBinaryClone() {
+func ExampleBinaryCloneFunc() {
 	data := []int{10, 50, 5, 1}
-	h := heap.BinaryClone(cmp.Less[int], data)
+	h := heap.BinaryCloneFunc(cmp.Less[int], data)
 
 	for !h.IsEmpty() {
 		val, _ := h.Pop()
@@ -50,8 +50,8 @@ func ExampleBinaryClone() {
 	// 1 5 10 50
 }
 
-func ExampleNewOrderedBinary_min() {
-	h := heap.NewOrderedBinary[int](heap.Min, 5)
+func ExampleNewBinary_min() {
+	h := heap.NewBinary[int](heap.Min, 5)
 
 	h.Push(10, 50, 5, 1)
 
@@ -67,7 +67,7 @@ func ExampleNewOrderedBinary_min() {
 func ExampleBinaryFrom_min() {
 	data := []int{42, 7, 13, 1, 99}
 
-	h := heap.OrderedBinaryFrom(heap.Min, data)
+	h := heap.BinaryFrom(heap.Min, data)
 
 	val, _ := h.Pop()
 	fmt.Printf("Pop: %d\n", val)
@@ -81,7 +81,7 @@ func ExampleBinaryFrom_min() {
 func ExampleBinaryClone_min() {
 	data := []int{42, 7, 13, 1, 99}
 
-	h := heap.OrderedBinaryClone(heap.Min, data)
+	h := heap.BinaryClone(heap.Min, data)
 	h.Pop()
 
 	fmt.Printf("Len: %d\n", h.Len())
@@ -92,8 +92,8 @@ func ExampleBinaryClone_min() {
 	// Data: [42 7 13 1 99]
 }
 
-func ExampleNewOrderedBinary_max() {
-	h := heap.NewOrderedBinary[float64](heap.Max, 0)
+func ExampleNewBinary_max() {
+	h := heap.NewBinary[float64](heap.Max, 0)
 	h.Push(1.5)
 	h.Push(10.2, 3.7)
 
@@ -107,7 +107,7 @@ func ExampleNewOrderedBinary_max() {
 func ExampleBinaryFrom_max() {
 	data := []int{1, 13, 7, 42, 99}
 
-	h := heap.OrderedBinaryFrom(heap.Max, data)
+	h := heap.BinaryFrom(heap.Max, data)
 
 	val, _ := h.Pop()
 	fmt.Printf("Pop: %d\n", val)
@@ -121,7 +121,7 @@ func ExampleBinaryFrom_max() {
 func ExampleBinaryClone_max() {
 	data := []int{1, 13, 7, 42, 99}
 
-	h := heap.OrderedBinaryClone(heap.Max, data)
+	h := heap.BinaryClone(heap.Max, data)
 	h.Pop()
 
 	fmt.Printf("Len: %d\n", h.Len())

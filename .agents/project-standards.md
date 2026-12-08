@@ -137,7 +137,8 @@ alias and constructor from the public package.
   - `New...` creates an empty structure.
   - `...From` may consume and reorder the provided slice in place.
   - `...Clone` clones input before building the structure.
-  - `Min...` and `Max...` use natural ordering for `cmp.Ordered` types.
+  - Natural-order constructors use the base name; comparison or priority
+    function variants append `Func`. Custom set hashers use `WithHasher`.
 - Boolean return variables should be named `ok` when matching Go lookup style.
 - Prefer `key`, `value`, `priority`, `idx`, `entry`, `node`, and `current`
   over abbreviated or domain-opaque names.
@@ -164,8 +165,9 @@ alias and constructor from the public package.
 - Direct constructor names include the implementation: `NewArray`, `ArrayFrom`,
   `ArrayClone`, and `ArrayFromSeq`; `NewLinked`, `LinkedFrom`, and
   `LinkedFromSeq`; `NewBinary`, `BinaryFrom`, `BinaryClone`, and
-  `BinaryFromSeq`; corresponding ordered and priority-map variants; and
-  `NewHashSet`/`NewCustomHashSet` with their `From`/`FromSeq` variants.
+  `BinaryFromSeq`, with `Func` suffixes for custom ordering; priority-map
+  constructors retain `Heap` in strategy names. Sets use `NewHashSet` and
+  `NewHashSetWithHasher`, with corresponding `From`/`FromSeq` variants.
 - Configuration arguments precede capacity or input. Comparator and identity
   validation occurs when the direct constructor is called.
 - Every constructor has its own complete performance table and ends its doc
@@ -377,12 +379,11 @@ alias and constructor from the public package.
   order completely defines their logical state. Unmarshaling replaces the
   contents only after the complete array is decoded successfully.
 - Sorted lists do not implement `json.Unmarshaler`. Callers decode into a slice
-  and use the matching `ArrayFrom` or `OrderedArrayFrom` constructor so the
-  ordering
-  strategy is explicit and the package keeps one consistent decoding contract.
+  and use the matching `ArrayFrom` or `ArrayFromFunc` constructor so the
+  ordering strategy is explicit and the package keeps one consistent decoding contract.
 - Heaps do not implement `json.Unmarshaler` because their priority comparator or
   min/max selection is not encoded in the JSON array. Callers decode into a
-  slice and use the same `BinaryFrom` or `OrderedBinaryFrom` constructor
+  slice and use the same `BinaryFrom` or `BinaryFromFunc` constructor
   that defines heap priority.
 - Examples live in `examples_test.go`, use `Example...` names, and include
   `// Output:` blocks when deterministic.

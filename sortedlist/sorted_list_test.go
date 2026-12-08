@@ -15,25 +15,25 @@ import (
 )
 
 func TestFactoriesImplementSortedList(t *testing.T) {
-	assert.IsType(t, (*sortedlist.ArraySortedList[int])(nil), sortedlist.NewOrderedArray[int](sortedlist.Asc, 0))
-	assert.IsType(t, (*sortedlist.ArraySortedList[int])(nil), sortedlist.NewArray(cmp.Compare[int], 0))
-	assert.IsType(t, (*sortedlist.ArraySortedList[int])(nil), sortedlist.NewOrderedArray[int](sortedlist.Asc, 0))
-	var _ sortedlist.SortedList[int] = sortedlist.NewArray(cmp.Compare[int], 0)
-	var _ sortedlist.SortedList[int] = sortedlist.ArrayFrom(cmp.Compare[int], []int{1})
-	var _ sortedlist.SortedList[int] = sortedlist.ArrayClone(cmp.Compare[int], []int{1})
-	var _ sortedlist.SortedList[int] = sortedlist.ArrayFromSeq(cmp.Compare[int], slices.Values([]int{1}))
-	var _ sortedlist.SortedList[int] = sortedlist.NewOrderedArray[int](sortedlist.Asc, 0)
-	var _ sortedlist.SortedList[int] = sortedlist.OrderedArrayFrom(sortedlist.Asc, []int{1})
-	var _ sortedlist.SortedList[int] = sortedlist.OrderedArrayClone(sortedlist.Asc, []int{1})
-	var _ sortedlist.SortedList[int] = sortedlist.OrderedArrayFromSeq(sortedlist.Asc, slices.Values([]int{1}))
+	assert.IsType(t, (*sortedlist.ArraySortedList[int])(nil), sortedlist.NewArray[int](sortedlist.Asc, 0))
+	assert.IsType(t, (*sortedlist.ArraySortedList[int])(nil), sortedlist.NewArrayFunc(cmp.Compare[int], 0))
+	assert.IsType(t, (*sortedlist.ArraySortedList[int])(nil), sortedlist.NewArray[int](sortedlist.Asc, 0))
+	var _ sortedlist.SortedList[int] = sortedlist.NewArrayFunc(cmp.Compare[int], 0)
+	var _ sortedlist.SortedList[int] = sortedlist.ArrayFromFunc(cmp.Compare[int], []int{1})
+	var _ sortedlist.SortedList[int] = sortedlist.ArrayCloneFunc(cmp.Compare[int], []int{1})
+	var _ sortedlist.SortedList[int] = sortedlist.ArrayFromSeqFunc(cmp.Compare[int], slices.Values([]int{1}))
+	var _ sortedlist.SortedList[int] = sortedlist.NewArray[int](sortedlist.Asc, 0)
+	var _ sortedlist.SortedList[int] = sortedlist.ArrayFrom(sortedlist.Asc, []int{1})
+	var _ sortedlist.SortedList[int] = sortedlist.ArrayClone(sortedlist.Asc, []int{1})
+	var _ sortedlist.SortedList[int] = sortedlist.ArrayFromSeq(sortedlist.Asc, slices.Values([]int{1}))
 }
 
 func TestArrayConstructors_NilComparator(t *testing.T) {
 	constructors := map[string]func(){
-		"New":     func() { sortedlist.NewArray[int](nil, 0) },
-		"From":    func() { sortedlist.ArrayFrom[int](nil, nil) },
-		"Clone":   func() { sortedlist.ArrayClone[int](nil, nil) },
-		"FromSeq": func() { sortedlist.ArrayFromSeq(nil, slices.Values([]int(nil))) },
+		"New":     func() { sortedlist.NewArrayFunc[int](nil, 0) },
+		"From":    func() { sortedlist.ArrayFromFunc[int](nil, nil) },
+		"Clone":   func() { sortedlist.ArrayCloneFunc[int](nil, nil) },
+		"FromSeq": func() { sortedlist.ArrayFromSeqFunc(nil, slices.Values([]int(nil))) },
 	}
 	for name, construct := range constructors {
 		t.Run(name, func(t *testing.T) {
@@ -42,22 +42,22 @@ func TestArrayConstructors_NilComparator(t *testing.T) {
 	}
 }
 
-func TestNewArray(t *testing.T) {
-	assertSortedListBehavior(t, sortedlist.NewArray(cmp.Compare[int], 0))
+func TestNewArrayFunc(t *testing.T) {
+	assertSortedListBehavior(t, sortedlist.NewArrayFunc(cmp.Compare[int], 0))
 }
 
-func TestArrayFrom(t *testing.T) {
+func TestArrayFromFunc(t *testing.T) {
 	data := []int{3, 1, 2}
 
-	l := sortedlist.ArrayFrom(cmp.Compare[int], data)
+	l := sortedlist.ArrayFromFunc(cmp.Compare[int], data)
 
 	assert.Equal(t, []int{1, 2, 3}, l.ToSlice())
 }
 
-func TestArrayClone(t *testing.T) {
+func TestArrayCloneFunc(t *testing.T) {
 	data := []int{3, 1, 2}
 
-	l := sortedlist.ArrayClone(cmp.Compare[int], data)
+	l := sortedlist.ArrayCloneFunc(cmp.Compare[int], data)
 
 	assert.Equal(t, []int{1, 2, 3}, l.ToSlice())
 	assert.Equal(t, []int{3, 1, 2}, data)
@@ -67,11 +67,11 @@ func TestArrayClone(t *testing.T) {
 	assert.Equal(t, []int{9, 1, 2}, data)
 }
 
-func TestArrayFromSeq(t *testing.T) {
+func TestArrayFromSeqFunc(t *testing.T) {
 	source := list.NewArray[int](0)
 	source.Append(3, 1, 2)
 
-	l := sortedlist.ArrayFromSeq(cmp.Compare[int], source.All())
+	l := sortedlist.ArrayFromSeqFunc(cmp.Compare[int], source.All())
 
 	assert.Equal(t, []int{1, 2, 3}, l.ToSlice())
 	assert.Equal(t, []int{3, 1, 2}, source.ToSlice())
@@ -79,13 +79,13 @@ func TestArrayFromSeq(t *testing.T) {
 
 func TestOrderedArray(t *testing.T) {
 	t.Run("Ascending", func(t *testing.T) {
-		l := sortedlist.OrderedArrayClone(sortedlist.Asc, []int{3, 1, 2})
+		l := sortedlist.ArrayClone(sortedlist.Asc, []int{3, 1, 2})
 
 		assert.Equal(t, []int{1, 2, 3}, l.ToSlice())
 	})
 
 	t.Run("Descending", func(t *testing.T) {
-		l := sortedlist.OrderedArrayClone(sortedlist.Desc, []int{3, 1, 2})
+		l := sortedlist.ArrayClone(sortedlist.Desc, []int{3, 1, 2})
 
 		assert.Equal(t, []int{3, 2, 1}, l.ToSlice())
 	})
@@ -93,8 +93,8 @@ func TestOrderedArray(t *testing.T) {
 	t.Run("FloatNaN", func(t *testing.T) {
 		nan := math.NaN()
 
-		ascending := sortedlist.OrderedArrayClone(sortedlist.Asc, []float64{1, nan, 2})
-		descending := sortedlist.OrderedArrayClone(sortedlist.Desc, []float64{1, nan, 2})
+		ascending := sortedlist.ArrayClone(sortedlist.Asc, []float64{1, nan, 2})
+		descending := sortedlist.ArrayClone(sortedlist.Desc, []float64{1, nan, 2})
 
 		ascendingValues := ascending.ToSlice()
 		descendingValues := descending.ToSlice()
@@ -107,7 +107,7 @@ func TestOrderedArray(t *testing.T) {
 }
 
 func TestArraySortedList_GetError(t *testing.T) {
-	l := sortedlist.NewArray(cmp.Compare[int], 0)
+	l := sortedlist.NewArrayFunc(cmp.Compare[int], 0)
 
 	_, err := l.Get(0)
 
@@ -122,7 +122,7 @@ func TestArraySortedList_GetError(t *testing.T) {
 }
 
 func TestArraySortedList_ReplaceError(t *testing.T) {
-	l := sortedlist.NewArray(cmp.Compare[int], 0)
+	l := sortedlist.NewArrayFunc(cmp.Compare[int], 0)
 	l.Add(1, 3, 5)
 
 	err := l.Replace(1, 6)
@@ -133,10 +133,14 @@ func TestArraySortedList_ReplaceError(t *testing.T) {
 
 func TestEmptySliceConstructors(t *testing.T) {
 	for name, construct := range map[string]func() sortedlist.SortedList[int]{
-		"ArrayFromNil":    func() sortedlist.SortedList[int] { return sortedlist.ArrayFrom(cmp.Compare[int], []int(nil)) },
-		"ArrayFromEmpty":  func() sortedlist.SortedList[int] { return sortedlist.ArrayFrom(cmp.Compare[int], make([]int, 0, 4)) },
-		"ArrayCloneNil":   func() sortedlist.SortedList[int] { return sortedlist.ArrayClone(cmp.Compare[int], []int(nil)) },
-		"ArrayCloneEmpty": func() sortedlist.SortedList[int] { return sortedlist.ArrayClone(cmp.Compare[int], make([]int, 0, 4)) },
+		"ArrayFromNil": func() sortedlist.SortedList[int] { return sortedlist.ArrayFromFunc(cmp.Compare[int], []int(nil)) },
+		"ArrayFromEmpty": func() sortedlist.SortedList[int] {
+			return sortedlist.ArrayFromFunc(cmp.Compare[int], make([]int, 0, 4))
+		},
+		"ArrayCloneNil": func() sortedlist.SortedList[int] { return sortedlist.ArrayCloneFunc(cmp.Compare[int], []int(nil)) },
+		"ArrayCloneEmpty": func() sortedlist.SortedList[int] {
+			return sortedlist.ArrayCloneFunc(cmp.Compare[int], make([]int, 0, 4))
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			values := construct()
@@ -153,7 +157,7 @@ func TestAsReadonly(t *testing.T) {
 	})
 
 	t.Run("View", func(t *testing.T) {
-		mutable := sortedlist.NewArray(cmp.Compare[int], 0)
+		mutable := sortedlist.NewArrayFunc(cmp.Compare[int], 0)
 		mutable.Add(2, 1)
 
 		view := sortedlist.AsReadonly(mutable)

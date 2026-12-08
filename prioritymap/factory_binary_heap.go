@@ -8,13 +8,13 @@ import (
 )
 
 // BinaryHeapPriorityMap is an indexed, slice-backed binary heap. Its zero value is invalid;
-// use NewBinaryHeap or NewOrderedBinaryHeap.
+// use NewBinaryHeapFunc or NewBinaryHeap.
 // Keys must equal themselves; Set and Improve panic for non-reflexive keys.
 type BinaryHeapPriorityMap[K comparable, P any] = prioritymap.BinaryPriorityMap[K, P]
 
 var _ PriorityMap[int, any] = &prioritymap.BinaryPriorityMap[int, any]{}
 
-// NewBinaryHeap creates an indexed binary-heap priority map with a stable
+// NewBinaryHeapFunc creates an indexed binary-heap priority map with a stable
 // strict-weak-order predicate. Choose it for predictable O(log N) updates.
 // It panics for a nil predicate. Lookup and Peek are O(1); updates and Pop are O(log N).
 //
@@ -45,14 +45,14 @@ var _ PriorityMap[int, any] = &prioritymap.BinaryPriorityMap[int, any]{}
 //	Clear()                  O(C)
 //
 // Complexity: O(capacity).
-func NewBinaryHeap[K comparable, P any](hasPriority func(P, P) bool, capacity int) *BinaryHeapPriorityMap[K, P] {
+func NewBinaryHeapFunc[K comparable, P any](hasPriority func(P, P) bool, capacity int) *BinaryHeapPriorityMap[K, P] {
 	if hasPriority == nil {
 		panic("prioritymap: nil priority comparator")
 	}
 	return prioritymap.NewBinaryPriorityMap[K](capacity, hasPriority)
 }
 
-// NewOrderedBinaryHeap creates an empty priority map using P's natural order.
+// NewBinaryHeap creates an empty priority map using P's natural order.
 //
 // N is the current number of entries (Len()). C is the number of allocated
 // key-index slots, which can exceed N after preallocation or removals.
@@ -81,9 +81,9 @@ func NewBinaryHeap[K comparable, P any](hasPriority func(P, P) bool, capacity in
 //	Clear()                  O(C)
 //
 // Complexity: O(capacity).
-func NewOrderedBinaryHeap[K comparable, P cmp.Ordered](order Order, capacity int) *BinaryHeapPriorityMap[K, P] {
+func NewBinaryHeap[K comparable, P cmp.Ordered](order Order, capacity int) *BinaryHeapPriorityMap[K, P] {
 	if order == Max {
-		return NewBinaryHeap[K](ordering.Max[P](), capacity)
+		return NewBinaryHeapFunc[K](ordering.Max[P](), capacity)
 	}
-	return NewBinaryHeap[K](ordering.Min[P](), capacity)
+	return NewBinaryHeapFunc[K](ordering.Min[P](), capacity)
 }

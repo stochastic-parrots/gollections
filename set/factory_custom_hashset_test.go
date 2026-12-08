@@ -8,8 +8,8 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestNewCustomHashSet(t *testing.T) {
-	values := set.NewCustomHashSet(memberIDHasher{}, 2)
+func TestNewHashSetWithHasher(t *testing.T) {
+	values := set.NewHashSetWithHasher(memberIDHasher{}, 2)
 	first := member{ID: 1, Name: "first", Labels: []string{"a"}}
 
 	assert.Equal(t, 1, values.Add(first))
@@ -19,18 +19,18 @@ func TestNewCustomHashSet(t *testing.T) {
 	assert.Equal(t, []member{first}, slices.Collect(values.All()))
 }
 
-func TestCustomHashSetFrom(t *testing.T) {
+func TestHashSetFromWithHasher(t *testing.T) {
 	first := member{ID: 1, Name: "first"}
 	data := []member{first, {ID: 1, Name: "duplicate"}, {ID: 2, Name: "second"}}
-	values := set.CustomHashSetFrom(memberIDHasher{}, data)
+	values := set.HashSetFromWithHasher(memberIDHasher{}, data)
 	data[0] = member{ID: 3, Name: "changed"}
 
 	assert.ElementsMatch(t, []member{first, {ID: 2, Name: "second"}}, slices.Collect(values.All()))
 }
 
-func TestCustomHashSetFromSeq(t *testing.T) {
+func TestHashSetFromSeqWithHasher(t *testing.T) {
 	first := member{ID: 1, Name: "first"}
-	values := set.CustomHashSetFromSeq(memberIDHasher{}, slices.Values([]member{
+	values := set.HashSetFromSeqWithHasher(memberIDHasher{}, slices.Values([]member{
 		first,
 		{ID: 1, Name: "duplicate"},
 		{ID: 2, Name: "second"},
@@ -41,9 +41,9 @@ func TestCustomHashSetFromSeq(t *testing.T) {
 
 func TestCustomHashSetConstructors_NilHasher(t *testing.T) {
 	constructors := map[string]func(){
-		"New":     func() { set.NewCustomHashSet[int](nil, 0) },
-		"From":    func() { set.CustomHashSetFrom[int](nil, nil) },
-		"FromSeq": func() { set.CustomHashSetFromSeq(nil, slices.Values([]int(nil))) },
+		"New":     func() { set.NewHashSetWithHasher[int](nil, 0) },
+		"From":    func() { set.HashSetFromWithHasher[int](nil, nil) },
+		"FromSeq": func() { set.HashSetFromSeqWithHasher(nil, slices.Values([]int(nil))) },
 	}
 	for name, construct := range constructors {
 		t.Run(name, func(t *testing.T) {

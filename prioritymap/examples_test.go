@@ -7,8 +7,8 @@ import (
 	"github.com/stochastic-parrots/gollections/prioritymap"
 )
 
-func ExampleNewBinaryHeap() {
-	pm := prioritymap.NewBinaryHeap[string](cmp.Less[int], 3)
+func ExampleNewBinaryHeapFunc() {
+	pm := prioritymap.NewBinaryHeapFunc[string](cmp.Less[int], 3)
 	pm.Set("some", 10)
 	pm.Set("other", 2)
 	pm.Set("some", 1)
@@ -22,8 +22,8 @@ func ExampleNewBinaryHeap() {
 	// user - other: age - 2
 }
 
-func ExampleNewOrderedBinaryHeap_min() {
-	pm := prioritymap.NewOrderedBinaryHeap[string, int](prioritymap.Min, 3)
+func ExampleNewBinaryHeap_min() {
+	pm := prioritymap.NewBinaryHeap[string, int](prioritymap.Min, 3)
 	pm.Set("some", 3)
 	pm.Set("other", 2)
 
@@ -44,8 +44,8 @@ func ExampleNewOrderedBinaryHeap_min() {
 	// user - another: age - 10
 }
 
-func ExampleNewOrderedBinaryHeap_max() {
-	pm := prioritymap.NewOrderedBinaryHeap[string, int](prioritymap.Max, 3)
+func ExampleNewBinaryHeap_max() {
+	pm := prioritymap.NewBinaryHeap[string, int](prioritymap.Max, 3)
 	pm.Set("some", 10)
 	pm.Set("other", 2)
 
@@ -66,8 +66,8 @@ func ExampleNewOrderedBinaryHeap_max() {
 	// user - other: age - 2
 }
 
-func ExampleNewPairingHeap() {
-	pm := prioritymap.NewPairingHeap[string](cmp.Less[int], 3)
+func ExampleNewPairingHeapFunc() {
+	pm := prioritymap.NewPairingHeapFunc[string](cmp.Less[int], 3)
 	pm.Set("some", 10)
 	pm.Set("other", 2)
 	pm.Set("some", 1)
@@ -81,8 +81,8 @@ func ExampleNewPairingHeap() {
 	// user - other: age - 2
 }
 
-func ExampleNewOrderedPairingHeap_min() {
-	pm := prioritymap.NewOrderedPairingHeap[string, int](prioritymap.Min, 3)
+func ExampleNewPairingHeap_min() {
+	pm := prioritymap.NewPairingHeap[string, int](prioritymap.Min, 3)
 	pm.Set("some", 3)
 	pm.Set("other", 2)
 
@@ -103,8 +103,8 @@ func ExampleNewOrderedPairingHeap_min() {
 	// user - another: age - 10
 }
 
-func ExampleNewOrderedPairingHeap_max() {
-	pm := prioritymap.NewOrderedPairingHeap[string, int](prioritymap.Max, 3)
+func ExampleNewPairingHeap_max() {
+	pm := prioritymap.NewPairingHeap[string, int](prioritymap.Max, 3)
 	pm.Set("some", 10)
 	pm.Set("other", 2)
 
@@ -142,7 +142,7 @@ func ExampleNewRadixHeap() {
 }
 
 func ExampleAsReadonly() {
-	pm := prioritymap.NewOrderedPairingHeap[string, int](prioritymap.Min, 10)
+	pm := prioritymap.NewPairingHeap[string, int](prioritymap.Min, 10)
 	pm.Set("Critical Bug", 1)
 	pm.Set("Feature Request", 10)
 	pm.Set("Documentation Update", 5)

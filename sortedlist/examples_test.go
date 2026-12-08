@@ -10,8 +10,8 @@ import (
 	"github.com/stochastic-parrots/gollections/sortedlist"
 )
 
-func ExampleNewArray() {
-	items := sortedlist.NewArray(cmp.Compare[int], 0)
+func ExampleNewArrayFunc() {
+	items := sortedlist.NewArrayFunc(cmp.Compare[int], 0)
 	items.Add(3, 1, 2, 2)
 
 	fmt.Println(slices.Collect(items.All()))
@@ -26,7 +26,7 @@ func ExampleNewArray() {
 
 	var values []int
 	_ = json.Unmarshal([]byte(`[9,7,8]`), &values)
-	items = sortedlist.ArrayFrom(cmp.Compare[int], values)
+	items = sortedlist.ArrayFromFunc(cmp.Compare[int], values)
 	fmt.Println("Decoded:", slices.Collect(items.All()))
 
 	// Output:
@@ -37,9 +37,9 @@ func ExampleNewArray() {
 	// Decoded: [7 8 9]
 }
 
-func ExampleNewOrderedArray() {
-	ascending := sortedlist.OrderedArrayClone(sortedlist.Asc, []int{3, 1, 2, 2})
-	descending := sortedlist.OrderedArrayClone(sortedlist.Desc, []int{3, 1, 2, 2})
+func ExampleNewArray() {
+	ascending := sortedlist.ArrayClone(sortedlist.Asc, []int{3, 1, 2, 2})
+	descending := sortedlist.ArrayClone(sortedlist.Desc, []int{3, 1, 2, 2})
 
 	fmt.Println(slices.Collect(ascending.All()))
 	fmt.Println(slices.Collect(descending.All()))
@@ -50,7 +50,7 @@ func ExampleNewOrderedArray() {
 }
 
 func ExampleArraySortedList_bounds() {
-	l := sortedlist.NewOrderedArray[int](sortedlist.Asc, 0)
+	l := sortedlist.NewArray[int](sortedlist.Asc, 0)
 	l.Add(1, 2, 2, 2, 3)
 
 	start, end := l.EqualRange(2)
@@ -68,7 +68,7 @@ func ExampleArraySortedList_bounds() {
 }
 
 func ExampleArraySortedList_navigate() {
-	l := sortedlist.NewOrderedArray[int](sortedlist.Asc, 0)
+	l := sortedlist.NewArray[int](sortedlist.Asc, 0)
 	l.Add(10, 20, 30)
 
 	ceiling, ceilingIdx, _ := l.Ceiling(25)
@@ -89,7 +89,7 @@ func ExampleArraySortedList_navigate() {
 }
 
 func ExampleArraySortedList_Range() {
-	l := sortedlist.NewOrderedArray[int](sortedlist.Asc, 0)
+	l := sortedlist.NewArray[int](sortedlist.Asc, 0)
 	l.Add(1, 2, 2, 3, 4)
 
 	fmt.Println(slices.Collect(l.Range(2, 4)))
@@ -98,9 +98,9 @@ func ExampleArraySortedList_Range() {
 	// [2 2 3]
 }
 
-func ExampleArrayFrom() {
+func ExampleArrayFromFunc() {
 	data := []int{3, 1, 2}
-	l := sortedlist.ArrayFrom(cmp.Compare[int], data)
+	l := sortedlist.ArrayFromFunc(cmp.Compare[int], data)
 
 	fmt.Println(slices.Collect(l.All()))
 	fmt.Println(data)
@@ -110,9 +110,9 @@ func ExampleArrayFrom() {
 	// [1 2 3]
 }
 
-func ExampleArrayClone() {
+func ExampleArrayCloneFunc() {
 	data := []int{3, 1, 2}
-	l := sortedlist.ArrayClone(cmp.Compare[int], data)
+	l := sortedlist.ArrayCloneFunc(cmp.Compare[int], data)
 
 	fmt.Println(slices.Collect(l.All()))
 	fmt.Println(data)
@@ -122,11 +122,11 @@ func ExampleArrayClone() {
 	// [3 1 2]
 }
 
-func ExampleArrayFromSeq() {
+func ExampleArrayFromSeqFunc() {
 	source := list.NewArray[int](0)
 	source.Append(3, 1, 2)
 
-	l := sortedlist.ArrayFromSeq(cmp.Compare[int], source.All())
+	l := sortedlist.ArrayFromSeqFunc(cmp.Compare[int], source.All())
 
 	fmt.Println(slices.Collect(l.All()))
 	fmt.Println(source.ToSlice())
@@ -137,7 +137,7 @@ func ExampleArrayFromSeq() {
 }
 
 func ExampleAsReadonly() {
-	mutable := sortedlist.NewArray(cmp.Compare[int], 0)
+	mutable := sortedlist.NewArrayFunc(cmp.Compare[int], 0)
 	mutable.Add(2, 1)
 
 	view := sortedlist.AsReadonly(mutable)

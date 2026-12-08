@@ -28,15 +28,15 @@ func TestFactoriesImplementSet(t *testing.T) {
 	assert.IsType(t, (*set.HashSet[int])(nil), set.NewHashSet[int](0))
 	assert.IsType(t, (*set.HashSet[int])(nil), set.HashSetFrom([]int{1}))
 	assert.IsType(t, (*set.HashSet[int])(nil), set.HashSetFromSeq(slices.Values([]int{1})))
-	assert.IsType(t, (*set.CustomHashSet[member])(nil), set.NewCustomHashSet(memberIDHasher{}, 0))
-	assert.IsType(t, (*set.CustomHashSet[member])(nil), set.CustomHashSetFrom(memberIDHasher{}, []member{{ID: 1}}))
-	assert.IsType(t, (*set.CustomHashSet[member])(nil), set.CustomHashSetFromSeq(memberIDHasher{}, slices.Values([]member{{ID: 1}})))
+	assert.IsType(t, (*set.CustomHashSet[member])(nil), set.NewHashSetWithHasher(memberIDHasher{}, 0))
+	assert.IsType(t, (*set.CustomHashSet[member])(nil), set.HashSetFromWithHasher(memberIDHasher{}, []member{{ID: 1}}))
+	assert.IsType(t, (*set.CustomHashSet[member])(nil), set.HashSetFromSeqWithHasher(memberIDHasher{}, slices.Values([]member{{ID: 1}})))
 	var _ set.Set[int] = set.NewHashSet[int](0)
-	var _ set.Set[member] = set.NewCustomHashSet(memberIDHasher{}, 0)
+	var _ set.Set[member] = set.NewHashSetWithHasher(memberIDHasher{}, 0)
 	var _ set.Algebra[int, *set.HashSet[int]] = set.NewHashSet[int](0)
-	var _ set.Algebra[member, *set.CustomHashSet[member]] = set.NewCustomHashSet(memberIDHasher{}, 0)
+	var _ set.Algebra[member, *set.CustomHashSet[member]] = set.NewHashSetWithHasher(memberIDHasher{}, 0)
 	var _ set.InPlaceAlgebra[int, *set.HashSet[int]] = set.NewHashSet[int](0)
-	var _ set.InPlaceAlgebra[member, *set.CustomHashSet[member]] = set.NewCustomHashSet(memberIDHasher{}, 0)
+	var _ set.InPlaceAlgebra[member, *set.CustomHashSet[member]] = set.NewHashSetWithHasher(memberIDHasher{}, 0)
 }
 
 func TestConcreteZeroValues(t *testing.T) {
@@ -53,9 +53,9 @@ func TestEmptySliceConstructors(t *testing.T) {
 	for name, construct := range map[string]func() set.Set[int]{
 		"HashSetFromNil":       func() set.Set[int] { return set.HashSetFrom([]int(nil)) },
 		"HashSetFromEmpty":     func() set.Set[int] { return set.HashSetFrom(make([]int, 0, 4)) },
-		"CustomHashSetFromNil": func() set.Set[int] { return set.CustomHashSetFrom(maphash.ComparableHasher[int]{}, nil) },
+		"CustomHashSetFromNil": func() set.Set[int] { return set.HashSetFromWithHasher(maphash.ComparableHasher[int]{}, nil) },
 		"CustomHashSetFromEmpty": func() set.Set[int] {
-			return set.CustomHashSetFrom(maphash.ComparableHasher[int]{}, make([]int, 0, 4))
+			return set.HashSetFromWithHasher(maphash.ComparableHasher[int]{}, make([]int, 0, 4))
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -128,7 +128,7 @@ func TestInPlaceAlgebra_ReceiverAlias(t *testing.T) {
 	})
 
 	t.Run("CustomHashSet", func(t *testing.T) {
-		values := set.CustomHashSetFrom(memberIDHasher{}, []member{{ID: 1}, {ID: 2}})
+		values := set.HashSetFromWithHasher(memberIDHasher{}, []member{{ID: 1}, {ID: 2}})
 
 		assert.Zero(t, values.UnionWith(values))
 		assert.Zero(t, values.IntersectWith(values))

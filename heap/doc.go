@@ -7,22 +7,23 @@
 //
 // # Ordering
 //
-// Use [NewBinary], [BinaryFrom], [BinaryClone], or [BinaryFromSeq] when
+// Use [NewBinaryFunc], [BinaryFromFunc], [BinaryCloneFunc], or [BinaryFromSeqFunc] when
 // priority is defined by a custom predicate. It returns true when its first
 // argument has higher priority and must define a stable strict weak ordering.
 //
-// Use the corresponding OrderedBinary constructors for cmp.Ordered values.
+// Use [NewBinary], [BinaryFrom], [BinaryClone], or [BinaryFromSeq] for
+// cmp.Ordered values.
 // Pass [Min] to give smaller values priority or [Max] for larger values.
 // [BinaryHeap] requires a comparator, so its zero value is invalid.
 //
 // # Construction And Ownership
 //
-// [NewBinary] creates an empty heap with the requested capacity. [BinaryFrom]
+// [NewBinaryFunc] creates an empty heap with the requested capacity. [BinaryFromFunc]
 // heapifies a slice in place and transfers ownership of its backing array;
-// the caller must stop using the slice and all aliases afterward. [BinaryClone]
-// makes an independent shallow copy before heapifying. [BinaryFromSeq] consumes
-// an iterator once into new storage and heapifies in O(N) time. OrderedBinary
-// variants follow the same ownership and complexity contracts.
+// the caller must stop using the slice and all aliases afterward. [BinaryCloneFunc]
+// makes an independent shallow copy before heapifying. [BinaryFromSeqFunc] consumes
+// an iterator once into new storage and heapifies in O(N) time. Natural-order
+// constructors follow the same ownership and complexity contracts.
 //
 // # JSON
 //
