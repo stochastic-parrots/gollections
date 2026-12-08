@@ -9,7 +9,7 @@ import (
 
 // CustomHashSet stores arbitrary values using a maphash.Hasher to determine
 // membership. The first value inserted for an identity remains its
-// representative. Its zero value is invalid. Use NewCustomHashSet and share its
+// representative. Its zero value is invalid. Use NewHashSetWithHasher and share its
 // pointer because an initialized CustomHashSet must not be copied.
 type CustomHashSet[T any] = set.CustomHashSet[T]
 
@@ -25,7 +25,7 @@ func checkHasher[T any](hasher maphash.Hasher[T]) {
 	}
 }
 
-// NewCustomHashSet creates an empty set with the requested initial capacity.
+// NewHashSetWithHasher creates an empty set with the requested initial capacity.
 // The hasher defines membership for any element type. It panics if hasher is
 // nil. Equal values must produce identical hashes, and that identity must
 // remain stable while a value belongs to the set.
@@ -49,12 +49,12 @@ func checkHasher[T any](hasher maphash.Hasher[T]) {
 //	MarshalJSON()      O(C + N)
 //
 // Complexity: O(capacity).
-func NewCustomHashSet[T any](hasher maphash.Hasher[T], capacity int) *CustomHashSet[T] {
+func NewHashSetWithHasher[T any](hasher maphash.Hasher[T], capacity int) *CustomHashSet[T] {
 	checkHasher(hasher)
 	return set.NewCustomHashSet(hasher, capacity)
 }
 
-// CustomHashSetFrom copies values from data into independent buckets and keeps
+// HashSetFromWithHasher copies values from data into independent buckets and keeps
 // the first representative for each identity. It panics if hasher is nil.
 //
 // N is the number of values in the set and C is the number of allocated map
@@ -76,13 +76,13 @@ func NewCustomHashSet[T any](hasher maphash.Hasher[T], capacity int) *CustomHash
 //	MarshalJSON()      O(C + N)
 //
 // Complexity: O(len(data)) Amortized on average.
-func CustomHashSetFrom[T any](hasher maphash.Hasher[T], data []T) *CustomHashSet[T] {
-	result := NewCustomHashSet(hasher, len(data))
+func HashSetFromWithHasher[T any](hasher maphash.Hasher[T], data []T) *CustomHashSet[T] {
+	result := NewHashSetWithHasher(hasher, len(data))
 	result.Add(data...)
 	return result
 }
 
-// CustomHashSetFromSeq consumes seq once and keeps the first representative for
+// HashSetFromSeqWithHasher consumes seq once and keeps the first representative for
 // each identity. It panics if hasher is nil.
 //
 // N is the number of values in the set and C is the number of allocated map
@@ -106,7 +106,7 @@ func CustomHashSetFrom[T any](hasher maphash.Hasher[T], data []T) *CustomHashSet
 // The bound excludes the cost of traversing seq.
 //
 // Complexity: O(number of yielded values) Amortized on average.
-func CustomHashSetFromSeq[T any](hasher maphash.Hasher[T], seq iter.Seq[T]) *CustomHashSet[T] {
+func HashSetFromSeqWithHasher[T any](hasher maphash.Hasher[T], seq iter.Seq[T]) *CustomHashSet[T] {
 	checkHasher(hasher)
 	return set.NewCustomHashSetFromSeq(hasher, 0, seq)
 }

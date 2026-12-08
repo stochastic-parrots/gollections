@@ -11,7 +11,7 @@
 // only part of a value defines membership. The first value inserted for an
 // identity remains its representative. Collision slices are allocated when
 // distinct identities share a hash. Its zero value is invalid. Construct it
-// with [NewCustomHashSet].
+// with [NewHashSetWithHasher].
 //
 // Equal values must produce the same hash, and the hasher's equality must be
 // reflexive, symmetric, and transitive. Hash and equality must remain stable
@@ -27,9 +27,9 @@
 //
 // # Construction
 //
-// [NewHashSet] and [NewCustomHashSet] create empty sets. [HashSetFrom] and
-// [CustomHashSetFrom] copy values into set storage without retaining the source
-// slice. [HashSetFromSeq] and [CustomHashSetFromSeq] consume iterators once.
+// [NewHashSet] and [NewHashSetWithHasher] create empty sets. [HashSetFrom] and
+// [HashSetFromWithHasher] copy values into set storage without retaining the source
+// slice. [HashSetFromSeq] and [HashSetFromSeqWithHasher] consume iterators once.
 // Pass a collection's All() iterator to either FromSeq constructor.
 // These constructors discard duplicates and preserve the first value
 // encountered for each identity. These are shallow copies of the values.
@@ -63,7 +63,7 @@
 // when an operand aliases the receiver, and return the number of receiver
 // memberships changed. With no operands they leave the receiver unchanged. If
 // the expected final size of a union is known, creating an empty receiver with
-// [NewHashSet] or [NewCustomHashSet] and that capacity before calling UnionWith
+// [NewHashSet] or [NewHashSetWithHasher] and that capacity before calling UnionWith
 // avoids map growth.
 //
 // The package functions [Equal], [IsSubset], [IsProperSubset], [IsSuperset],
@@ -101,7 +101,7 @@
 // order. The Set and Readonly interfaces do not require JSON methods.
 // The concrete types do not implement json.Unmarshaler because a JSON array
 // does not encode the selected identity policy. Decode into []T and pass the
-// values to the same HashSetFrom or CustomHashSetFrom constructor family.
+// values to the same HashSetFrom or HashSetFromWithHasher constructor family.
 //
 // Sets are not safe for concurrent use. Callers must synchronize access when
 // any goroutine may mutate a shared set.

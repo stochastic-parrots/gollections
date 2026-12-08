@@ -20,7 +20,7 @@ var (
 )
 
 // NewHashSet creates an empty hash set. Choose it when Go equality defines
-// value identity. Use [NewCustomHashSet] for a custom identity policy.
+// value identity. Use [NewHashSetWithHasher] for a custom identity policy.
 //
 // N is the current number of values (Len()). C is the number of allocated
 // map slots, which can exceed N after preallocation or removals.

@@ -13,7 +13,7 @@ import (
 func mixedAlgebraOperands() (maphash.Hasher[string], *set.HashSet[string], *set.CustomHashSet[string]) {
 	hasher := lowercaseHasher{}
 	left := set.HashSetFrom([]string{"Alpha", "beta"})
-	right := set.CustomHashSetFrom(maphash.ComparableHasher[string]{}, []string{"ALPHA", "alpha", "Gamma"})
+	right := set.HashSetFromWithHasher(maphash.ComparableHasher[string]{}, []string{"ALPHA", "alpha", "Gamma"})
 	return hasher, left, right
 }
 
@@ -109,21 +109,21 @@ func TestRelations_ProjectIdentity(t *testing.T) {
 	byName := memberNameHasher{}
 	hasher := memberIDHasher{}
 
-	left := set.CustomHashSetFrom(byName, []member{
+	left := set.HashSetFromWithHasher(byName, []member{
 		{ID: 1, Name: "left one"},
 		{ID: 1, Name: "left duplicate by ID"},
 	})
-	right := set.CustomHashSetFrom(byName, []member{
+	right := set.HashSetFromWithHasher(byName, []member{
 		{ID: 1, Name: "right one"},
 		{ID: 2, Name: "right two"},
 	})
-	equal := set.CustomHashSetFrom(byName, []member{
+	equal := set.HashSetFromWithHasher(byName, []member{
 		{ID: 1, Name: "other one"},
 		{ID: 1, Name: "other duplicate by ID"},
 	})
 
 	assert.True(t, set.Equal(hasher, left, equal))
-	assert.True(t, set.Equal(hasher, left, equal, set.CustomHashSetFrom(byName, []member{
+	assert.True(t, set.Equal(hasher, left, equal, set.HashSetFromWithHasher(byName, []member{
 		{ID: 1, Name: "third one"},
 		{ID: 1, Name: "third duplicate"},
 	})))
@@ -133,16 +133,16 @@ func TestRelations_ProjectIdentity(t *testing.T) {
 	assert.True(t, set.IsSuperset(hasher, right, left))
 	assert.True(t, set.IsProperSuperset(hasher, right, left))
 	assert.False(t, set.IsDisjoint(hasher, left, right))
-	assert.True(t, set.IsDisjoint(hasher, left, set.CustomHashSetFrom(byName, []member{
+	assert.True(t, set.IsDisjoint(hasher, left, set.HashSetFromWithHasher(byName, []member{
 		{ID: 3, Name: "unrelated"},
 	})))
 	assert.False(t, set.IsDisjoint(
 		hasher,
-		set.CustomHashSetFrom(byName, []member{{ID: 1, Name: "first"}}),
-		set.CustomHashSetFrom(byName, []member{{ID: 2, Name: "second"}}),
-		set.CustomHashSetFrom(byName, []member{{ID: 2, Name: "overlap with second"}}),
+		set.HashSetFromWithHasher(byName, []member{{ID: 1, Name: "first"}}),
+		set.HashSetFromWithHasher(byName, []member{{ID: 2, Name: "second"}}),
+		set.HashSetFromWithHasher(byName, []member{{ID: 2, Name: "overlap with second"}}),
 	))
-	assert.False(t, set.IsSubset(hasher, set.CustomHashSetFrom(byName, []member{
+	assert.False(t, set.IsSubset(hasher, set.HashSetFromWithHasher(byName, []member{
 		{ID: 3, Name: "missing"},
 	}), right))
 }
@@ -154,12 +154,12 @@ func TestRelations_ProjectReadonlyOperands(t *testing.T) {
 		return set.AsReadonly(values)
 	}
 
-	subset := set.CustomHashSetFrom(byName, []member{{ID: 1, Name: "a"}})
-	superset := set.CustomHashSetFrom(byName, []member{
+	subset := set.HashSetFromWithHasher(byName, []member{{ID: 1, Name: "a"}})
+	superset := set.HashSetFromWithHasher(byName, []member{
 		{ID: 1, Name: "b"},
 		{ID: 2, Name: "c"},
 	})
-	assert.True(t, set.Equal(hasher, asReadonly(subset), asReadonly(set.CustomHashSetFrom(byName, []member{{ID: 1, Name: "different"}}))))
+	assert.True(t, set.Equal(hasher, asReadonly(subset), asReadonly(set.HashSetFromWithHasher(byName, []member{{ID: 1, Name: "different"}}))))
 	assert.True(t, set.IsSubset(hasher, asReadonly(subset), asReadonly(superset)))
 	assert.True(t, set.IsProperSubset(hasher, asReadonly(subset), asReadonly(superset)))
 	assert.True(t, set.IsSuperset(hasher, asReadonly(superset), asReadonly(subset)))
@@ -167,16 +167,16 @@ func TestRelations_ProjectReadonlyOperands(t *testing.T) {
 	assert.True(t, set.IsDisjoint(
 		hasher,
 		asReadonly(subset),
-		asReadonly(set.CustomHashSetFrom(byName, []member{{ID: 3, Name: "unrelated"}})),
+		asReadonly(set.HashSetFromWithHasher(byName, []member{{ID: 3, Name: "unrelated"}})),
 	))
 
-	longSubset := set.CustomHashSetFrom(byName, []member{
+	longSubset := set.HashSetFromWithHasher(byName, []member{
 		{ID: 1, Name: "one"},
 		{ID: 1, Name: "one duplicate identity"},
 		{ID: 2, Name: "two"},
 		{ID: 2, Name: "two duplicate identity"},
 	})
-	shortSuperset := set.CustomHashSetFrom(byName, []member{
+	shortSuperset := set.HashSetFromWithHasher(byName, []member{
 		{ID: 1, Name: "other one"},
 		{ID: 2, Name: "other two"},
 		{ID: 3, Name: "three"},
@@ -186,14 +186,14 @@ func TestRelations_ProjectReadonlyOperands(t *testing.T) {
 	assert.True(t, set.Equal(
 		hasher,
 		asReadonly(longSubset),
-		asReadonly(set.CustomHashSetFrom(byName, []member{
+		asReadonly(set.HashSetFromWithHasher(byName, []member{
 			{ID: 1, Name: "same first ID"},
 			{ID: 2, Name: "same second ID"},
 		})),
 	))
 	assert.False(t, set.IsProperSubset(hasher, asReadonly(longSubset), asReadonly(superset)))
 	assert.False(t, set.IsSubset(hasher, asReadonly(shortSuperset), asReadonly(longSubset)))
-	assert.False(t, set.IsSubset(hasher, asReadonly(longSubset), asReadonly(set.CustomHashSetFrom(byName, []member{
+	assert.False(t, set.IsSubset(hasher, asReadonly(longSubset), asReadonly(set.HashSetFromWithHasher(byName, []member{
 		{ID: 1, Name: "one"},
 	}))))
 }
@@ -268,7 +268,7 @@ func (floatBitsHasher) Equal(left, right float64) bool {
 
 func TestRelations_SignedZero(t *testing.T) {
 	hasher := maphash.ComparableHasher[float64]{}
-	zeros := set.CustomHashSetFrom(floatBitsHasher{}, []float64{0, math.Copysign(0, -1)})
+	zeros := set.HashSetFromWithHasher(floatBitsHasher{}, []float64{0, math.Copysign(0, -1)})
 	zero := set.HashSetFrom([]float64{0})
 	withOne := set.HashSetFrom([]float64{0, 1})
 
@@ -290,12 +290,12 @@ func TestRelations_SignedZero(t *testing.T) {
 
 func TestIsDisjoint_DuplicateIdentitiesInLaterOperand(t *testing.T) {
 	byName := memberNameHasher{}
-	left := set.CustomHashSetFrom(byName, []member{{ID: 1, Name: "one"}})
-	right := set.CustomHashSetFrom(byName, []member{
+	left := set.HashSetFromWithHasher(byName, []member{{ID: 1, Name: "one"}})
+	right := set.HashSetFromWithHasher(byName, []member{
 		{ID: 2, Name: "two"},
 		{ID: 2, Name: "two again"},
 	})
-	other := set.CustomHashSetFrom(byName, []member{{ID: 2, Name: "another two"}})
+	other := set.HashSetFromWithHasher(byName, []member{{ID: 2, Name: "another two"}})
 
 	assert.True(t, set.IsDisjoint(memberIDHasher{}, left, right))
 	assert.False(t, set.IsDisjoint(memberIDHasher{}, left, right, other))
@@ -315,9 +315,9 @@ func (byteLengthHasher) Equal(left, right []byte) bool { return len(left) == len
 
 func TestRelations_NonComparableValues(t *testing.T) {
 	hasher := byteLengthHasher{}
-	left := set.CustomHashSetFrom(bytesHasher{}, [][]byte{[]byte("a"), []byte("b")})
-	right := set.AsReadonly(set.CustomHashSetFrom(bytesHasher{}, [][]byte{[]byte("c")}))
-	longer := set.CustomHashSetFrom(bytesHasher{}, [][]byte{[]byte("dd")})
+	left := set.HashSetFromWithHasher(bytesHasher{}, [][]byte{[]byte("a"), []byte("b")})
+	right := set.AsReadonly(set.HashSetFromWithHasher(bytesHasher{}, [][]byte{[]byte("c")}))
+	longer := set.HashSetFromWithHasher(bytesHasher{}, [][]byte{[]byte("dd")})
 
 	assert.True(t, set.Equal(hasher, left, right))
 	assert.False(t, set.IsProperSubset(hasher, right, left))

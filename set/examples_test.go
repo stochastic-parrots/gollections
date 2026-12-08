@@ -36,8 +36,8 @@ func (bytesHasher) Hash(hash *maphash.Hash, value []byte) { _, _ = hash.Write(va
 
 func (bytesHasher) Equal(left, right []byte) bool { return bytes.Equal(left, right) }
 
-func ExampleNewCustomHashSet() {
-	values := set.NewCustomHashSet(bytesHasher{}, 2)
+func ExampleNewHashSetWithHasher() {
+	values := set.NewHashSetWithHasher(bytesHasher{}, 2)
 	fmt.Println(values.Add([]byte("go"), []byte("collections"), []byte("go")))
 	fmt.Println(values.Contains([]byte("go")))
 	fmt.Println(values.Remove([]byte("go")))
@@ -63,7 +63,7 @@ func (lowercaseHasher) Equal(left, right string) bool {
 func ExampleEqual() {
 	hasher := lowercaseHasher{}
 	left := set.HashSetFrom([]string{"Go"})
-	right := set.CustomHashSetFrom(hasher, []string{"go"})
+	right := set.HashSetFromWithHasher(hasher, []string{"go"})
 	fmt.Println(set.Equal(hasher, left, right))
 
 	// Output:
@@ -87,7 +87,7 @@ func ExampleHashSet_Union() {
 func ExampleUnion() {
 	byLowercase := lowercaseHasher{}
 	left := set.HashSetFrom([]string{"Go"})
-	right := set.CustomHashSetFrom(byLowercase, []string{"go", "maps"})
+	right := set.HashSetFromWithHasher(byLowercase, []string{"go", "maps"})
 
 	result := set.Union(byLowercase, left, set.AsReadonly(right))
 	fmt.Println(slices.Sorted(result.All()))

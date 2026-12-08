@@ -11,28 +11,28 @@ import (
 )
 
 func TestFactoriesImplementPriorityMap(t *testing.T) {
-	assert.IsType(t, (*prioritymap.BinaryHeapPriorityMap[string, int])(nil), prioritymap.NewBinaryHeap[string](cmp.Less[int], 0))
-	assert.IsType(t, (*prioritymap.PairingHeapPriorityMap[string, int])(nil), prioritymap.NewPairingHeap[string](cmp.Less[int], 0))
+	assert.IsType(t, (*prioritymap.BinaryHeapPriorityMap[string, int])(nil), prioritymap.NewBinaryHeapFunc[string](cmp.Less[int], 0))
+	assert.IsType(t, (*prioritymap.PairingHeapPriorityMap[string, int])(nil), prioritymap.NewPairingHeapFunc[string](cmp.Less[int], 0))
 	assert.IsType(t, (*prioritymap.RadixHeapPriorityMap[string, uint64])(nil), prioritymap.NewRadixHeap[string, uint64](0))
-	var _ prioritymap.PriorityMap[string, int] = prioritymap.NewBinaryHeap[string](cmp.Less[int], 0)
-	var _ prioritymap.PriorityMap[string, int] = prioritymap.NewOrderedBinaryHeap[string, int](prioritymap.Min, 0)
-	var _ prioritymap.PriorityMap[string, int] = prioritymap.NewOrderedBinaryHeap[string, int](prioritymap.Max, 0)
-	var _ prioritymap.PriorityMap[string, int] = prioritymap.NewPairingHeap[string](cmp.Less[int], 0)
-	var _ prioritymap.PriorityMap[string, int] = prioritymap.NewOrderedPairingHeap[string, int](prioritymap.Min, 0)
-	var _ prioritymap.PriorityMap[string, int] = prioritymap.NewOrderedPairingHeap[string, int](prioritymap.Max, 0)
+	var _ prioritymap.PriorityMap[string, int] = prioritymap.NewBinaryHeapFunc[string](cmp.Less[int], 0)
+	var _ prioritymap.PriorityMap[string, int] = prioritymap.NewBinaryHeap[string, int](prioritymap.Min, 0)
+	var _ prioritymap.PriorityMap[string, int] = prioritymap.NewBinaryHeap[string, int](prioritymap.Max, 0)
+	var _ prioritymap.PriorityMap[string, int] = prioritymap.NewPairingHeapFunc[string](cmp.Less[int], 0)
+	var _ prioritymap.PriorityMap[string, int] = prioritymap.NewPairingHeap[string, int](prioritymap.Min, 0)
+	var _ prioritymap.PriorityMap[string, int] = prioritymap.NewPairingHeap[string, int](prioritymap.Max, 0)
 	var _ prioritymap.PriorityMap[string, uint64] = prioritymap.NewRadixHeap[string, uint64](0)
 }
 
 func TestComparatorConstructors_NilComparator(t *testing.T) {
 	t.Run("BinaryHeap", func(t *testing.T) {
 		assert.PanicsWithValue(t, "prioritymap: nil priority comparator", func() {
-			prioritymap.NewBinaryHeap[string, int](nil, 0)
+			prioritymap.NewBinaryHeapFunc[string, int](nil, 0)
 		})
 	})
 
 	t.Run("PairingHeap", func(t *testing.T) {
 		assert.PanicsWithValue(t, "prioritymap: nil priority comparator", func() {
-			prioritymap.NewPairingHeap[string, int](nil, 0)
+			prioritymap.NewPairingHeapFunc[string, int](nil, 0)
 		})
 	})
 }
@@ -43,10 +43,10 @@ func TestPriorityMap_NonReflexiveKeys(t *testing.T) {
 		create func() prioritymap.PriorityMap[any, int]
 	}{
 		{"Binary", func() prioritymap.PriorityMap[any, int] {
-			return prioritymap.NewOrderedBinaryHeap[any, int](prioritymap.Min, 4)
+			return prioritymap.NewBinaryHeap[any, int](prioritymap.Min, 4)
 		}},
 		{"Pairing", func() prioritymap.PriorityMap[any, int] {
-			return prioritymap.NewOrderedPairingHeap[any, int](prioritymap.Min, 4)
+			return prioritymap.NewPairingHeap[any, int](prioritymap.Min, 4)
 		}},
 		{"Radix", func() prioritymap.PriorityMap[any, int] {
 			return prioritymap.NewRadixHeap[any, int](4)
@@ -110,27 +110,27 @@ func TestPriorityMap_NonReflexiveKeys(t *testing.T) {
 	}
 }
 
-func TestNewBinaryHeap(t *testing.T) {
+func TestNewBinaryHeapFunc(t *testing.T) {
 	t.Run("Custom", func(t *testing.T) {
-		assertPriorityMapBehavior(t, prioritymap.NewBinaryHeap[string](cmp.Less[int], 0), "one", 1, 0, []int{0, 1, 3})
+		assertPriorityMapBehavior(t, prioritymap.NewBinaryHeapFunc[string](cmp.Less[int], 0), "one", 1, 0, []int{0, 1, 3})
 	})
 	t.Run("Min", func(t *testing.T) {
-		assertPriorityMapBehavior(t, prioritymap.NewOrderedBinaryHeap[string, int](prioritymap.Min, 0), "one", 1, 0, []int{0, 1, 3})
+		assertPriorityMapBehavior(t, prioritymap.NewBinaryHeap[string, int](prioritymap.Min, 0), "one", 1, 0, []int{0, 1, 3})
 	})
 	t.Run("Max", func(t *testing.T) {
-		assertPriorityMapBehavior(t, prioritymap.NewOrderedBinaryHeap[string, int](prioritymap.Max, 0), "three", 3, 4, []int{4, 3, 1})
+		assertPriorityMapBehavior(t, prioritymap.NewBinaryHeap[string, int](prioritymap.Max, 0), "three", 3, 4, []int{4, 3, 1})
 	})
 }
 
-func TestNewPairingHeap(t *testing.T) {
+func TestNewPairingHeapFunc(t *testing.T) {
 	t.Run("Custom", func(t *testing.T) {
-		assertPriorityMapBehavior(t, prioritymap.NewPairingHeap[string](cmp.Less[int], 0), "one", 1, 0, []int{0, 1, 3})
+		assertPriorityMapBehavior(t, prioritymap.NewPairingHeapFunc[string](cmp.Less[int], 0), "one", 1, 0, []int{0, 1, 3})
 	})
 	t.Run("Min", func(t *testing.T) {
-		assertPriorityMapBehavior(t, prioritymap.NewOrderedPairingHeap[string, int](prioritymap.Min, 0), "one", 1, 0, []int{0, 1, 3})
+		assertPriorityMapBehavior(t, prioritymap.NewPairingHeap[string, int](prioritymap.Min, 0), "one", 1, 0, []int{0, 1, 3})
 	})
 	t.Run("Max", func(t *testing.T) {
-		assertPriorityMapBehavior(t, prioritymap.NewOrderedPairingHeap[string, int](prioritymap.Max, 0), "three", 3, 4, []int{4, 3, 1})
+		assertPriorityMapBehavior(t, prioritymap.NewPairingHeap[string, int](prioritymap.Max, 0), "three", 3, 4, []int{4, 3, 1})
 	})
 }
 
@@ -162,7 +162,7 @@ func TestAsReadonly(t *testing.T) {
 	})
 
 	t.Run("View", func(t *testing.T) {
-		mutable := prioritymap.NewOrderedBinaryHeap[string, int](prioritymap.Min, 0)
+		mutable := prioritymap.NewBinaryHeap[string, int](prioritymap.Min, 0)
 		mutable.Set("slow", 10)
 		mutable.Set("fast", 1)
 

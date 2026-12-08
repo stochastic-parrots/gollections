@@ -10,8 +10,8 @@
 //
 // [BinaryHeapPriorityMap] provides O(log N) amortized insertion and O(log N)
 // update, removal, and Pop, with O(1) key lookup and Peek. Growing the backing
-// slice adds O(N) work to an individual insertion. Select it with [NewBinaryHeap]
-// or [NewOrderedBinaryHeap].
+// slice adds O(N) work to an individual insertion. Select it with [NewBinaryHeapFunc]
+// or [NewBinaryHeap].
 //
 // Keys must be comparable and equal to themselves. Set and Improve panic before
 // mutation for non-reflexive keys, including NaN and arrays or structs containing
@@ -23,8 +23,8 @@
 // account for that deferred work across mixed operation sequences. With Pop at
 // O(log N) amortized, this two-pass pairing heap cannot also guarantee O(1)
 // amortized improvement. Set, Update, Improve, Remove, and Pop have conservative
-// O(log N) amortized bounds. Select it with [NewPairingHeap] or
-// [NewOrderedPairingHeap].
+// O(log N) amortized bounds. Select it with [NewPairingHeapFunc] or
+// [NewPairingHeap].
 //
 // [RadixHeapPriorityMap] is a monotone min-priority map for non-negative integer
 // priorities. It provides O(1) Set, Update, Improve, Get, and Remove, with O(W)
@@ -65,5 +65,5 @@
 // priority comparator. Their concrete zero values are invalid and must be
 // constructed through the corresponding direct constructor.
 // Ordered constructors may need explicit key and priority type arguments,
-// such as NewOrderedBinaryHeap[string, int](Min, 32).
+// such as NewBinaryHeap[string, int](Min, 32).
 package prioritymap

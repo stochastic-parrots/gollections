@@ -117,8 +117,8 @@ Public packages expose direct constructors returning concrete collection pointer
 ```go
 items := list.NewArray[string](16)
 queue := deque.LinkedFrom([]int{1, 2, 3})
-scores := sortedlist.OrderedArrayClone(sortedlist.Asc, []int{3, 1, 2})
-pending := prioritymap.NewOrderedBinaryHeap[string, int](prioritymap.Min, 32)
+scores := sortedlist.ArrayClone(sortedlist.Asc, []int{3, 1, 2})
+pending := prioritymap.NewBinaryHeap[string, int](prioritymap.Min, 32)
 visited := set.NewHashSet[string](32)
 groups := disjointset.NewIntsRangeBySize(0, 99)
 ```
@@ -131,7 +131,7 @@ var values []int
 if err := json.Unmarshal(data, &values); err != nil {
     return err
 }
-scores := sortedlist.ArrayFrom(cmp.Compare[int], values)
+scores := sortedlist.ArrayFromFunc(cmp.Compare[int], values)
 ```
 
 Array-backed `From` functions transfer ownership of the provided slice and may
@@ -148,19 +148,19 @@ copy values into map storage. `FromSeq` functions consume an iterator once.
 | `list`        | `Linked[T]().New/From/FromSeq`                  | `NewLinked[T]` / `LinkedFrom` / `LinkedFromSeq`                                                                                       |
 | `deque`       | `Array[T]().New/Clone/From/FromSeq`             | `NewArray[T]` / `ArrayClone` / `ArrayFrom` / `ArrayFromSeq`                                                                           |
 | `deque`       | `Linked[T]().New/From/FromSeq`                  | `NewLinked[T]` / `LinkedFrom` / `LinkedFromSeq`                                                                                       |
-| `sortedlist`  | `Array(cmp).New/Clone/From/FromSeq`             | `NewArray(cmp, cap)` / `ArrayClone(cmp, xs)` / `ArrayFrom(cmp, xs)` / `ArrayFromSeq(cmp, seq)`                                        |
-| `sortedlist`  | `OrderedArray[T](order).New/Clone/From/FromSeq` | `NewOrderedArray[T](order, cap)` / `OrderedArrayClone(order, xs)` / `OrderedArrayFrom(order, xs)` / `OrderedArrayFromSeq(order, seq)` |
-| `heap`        | `Binary(hasPriority).New/Clone/From`            | `NewBinary(hasPriority, cap)` / `BinaryClone(hasPriority, xs)` / `BinaryFrom(hasPriority, xs)`                                        |
-| `heap`        | `OrderedBinary[T](order).New/Clone/From`        | `NewOrderedBinary[T](order, cap)` / `OrderedBinaryClone(order, xs)` / `OrderedBinaryFrom(order, xs)`                                  |
-| `prioritymap` | `BinaryHeap[K, P](hasPriority).New`             | `NewBinaryHeap[K, P](hasPriority, cap)`                                                                                               |
-| `prioritymap` | `OrderedBinaryHeap[K, P](order).New`            | `NewOrderedBinaryHeap[K, P](order, cap)`                                                                                              |
-| `prioritymap` | `PairingHeap[K, P](hasPriority).New`            | `NewPairingHeap[K, P](hasPriority, cap)`                                                                                              |
-| `prioritymap` | `OrderedPairingHeap[K, P](order).New`           | `NewOrderedPairingHeap[K, P](order, cap)`                                                                                             |
+| `sortedlist`  | `Array(cmp).New/Clone/From/FromSeq`             | `NewArrayFunc(cmp, cap)` / `ArrayCloneFunc(cmp, xs)` / `ArrayFromFunc(cmp, xs)` / `ArrayFromSeqFunc(cmp, seq)`                                        |
+| `sortedlist`  | `OrderedArray[T](order).New/Clone/From/FromSeq` | `NewArray[T](order, cap)` / `ArrayClone(order, xs)` / `ArrayFrom(order, xs)` / `ArrayFromSeq(order, seq)` |
+| `heap`        | `Binary(hasPriority).New/Clone/From`            | `NewBinaryFunc(hasPriority, cap)` / `BinaryCloneFunc(hasPriority, xs)` / `BinaryFromFunc(hasPriority, xs)`                                        |
+| `heap`        | `OrderedBinary[T](order).New/Clone/From`        | `NewBinary[T](order, cap)` / `BinaryClone(order, xs)` / `BinaryFrom(order, xs)`                                  |
+| `prioritymap` | `BinaryHeap[K, P](hasPriority).New`             | `NewBinaryHeapFunc[K, P](hasPriority, cap)`                                                                                               |
+| `prioritymap` | `OrderedBinaryHeap[K, P](order).New`            | `NewBinaryHeap[K, P](order, cap)`                                                                                              |
+| `prioritymap` | `PairingHeap[K, P](hasPriority).New`            | `NewPairingHeapFunc[K, P](hasPriority, cap)`                                                                                              |
+| `prioritymap` | `OrderedPairingHeap[K, P](order).New`           | `NewPairingHeap[K, P](order, cap)`                                                                                             |
 | `prioritymap` | `RadixHeap[K, P]().New`                         | `NewRadixHeap[K, P](cap)`                                                                                                             |
 | `set`         | `HashSetOf[T]().New/From/FromSeq`               | `NewHashSet[T]` / `HashSetFrom` / `HashSetFromSeq`                                                                                    |
 
-`heap.BinaryFromSeq(hasPriority, seq)` and
-`heap.OrderedBinaryFromSeq(order, seq)` are new O(N) constructors.
+`heap.BinaryFromSeqFunc(hasPriority, seq)` and
+`heap.BinaryFromSeq(order, seq)` are new O(N) constructors.
 
 ## Mutations
 
@@ -199,9 +199,9 @@ should stay ordered by value instead of by insertion position.
 `ArraySortedList` is the single slice-backed implementation. Choose its
 ordering through one of two constructor families:
 
-- `NewOrderedArray`, `OrderedArrayFrom`, or `OrderedArrayClone` when element values
+- `NewArray`, `ArrayFrom`, or `ArrayClone` when element values
   satisfy `cmp.Ordered` and natural order is enough.
-- `NewArray`, `ArrayFrom`, or `ArrayClone` for custom ordering, such as sorting structs by one or more
+- `NewArrayFunc`, `ArrayFromFunc`, or `ArrayCloneFunc` for custom ordering, such as sorting structs by one or more
   fields.
 
 Both constructor families build `ArraySortedList` values, so they
@@ -234,7 +234,7 @@ window that can grow.
 
 - `HashSet`: use when values are comparable and Go equality defines membership.
 - `CustomHashSet`: use for values such as slices, or when membership uses custom
-  hashing and equality. Pass a `hash/maphash.Hasher[T]` to `NewCustomHashSet`.
+  hashing and equality. Pass a `hash/maphash.Hasher[T]` to `NewHashSetWithHasher`.
   The first representative of each identity is preserved. Equal values
   must hash alike, and the identity must stay stable while a value is in the set.
 
@@ -251,7 +251,7 @@ array order are unspecified.
 Both implementations provide pure set algebra (`Clone`, `Union`,
 `Intersection`, `Difference`, and `SymmetricDifference`) as receiver methods.
 Algebra methods take operands of the receiver's concrete type. Use
-`HashSetFrom` or `CustomHashSetFrom` for slices and the `FromSeq` variants for
+`HashSetFrom` or `HashSetFromWithHasher` for slices and the `FromSeq` variants for
 iterators. For a collection or readonly view, pass its `All()` iterator to a
 `FromSeq` constructor. Generic callers specify the concrete set pointer as `S` in
 `Algebra[T, S]` and `InPlaceAlgebra[T, S]`.
