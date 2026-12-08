@@ -786,14 +786,26 @@ func TestCustomHashSet_RelationsConcurrentReads(t *testing.T) {
 	}
 }
 
-func TestMatchedPositions_Reuse(t *testing.T) {
-	matches := newMatchedPositions(10)
-	matches.add(bucketPosition{sum: 42, idx: 0})
-	matches.release()
-	next := newMatchedPositions(10)
-	assert.Zero(t, next.size)
-	assert.False(t, next.contains(bucketPosition{sum: 42, idx: 0}))
-	next.release()
-	newMatchedPositions(1 << maxPooledPositionBits).release()
-	(matchedPositions{}).release()
+func TestMatchedPositions_Release(t *testing.T) {
+	t.Run("ClearsReleasedSlots", func(t *testing.T) {
+		matches := newMatchedPositions(10)
+		position := bucketPosition{sum: 42, idx: 0}
+		matches.add(position)
+		require.True(t, matches.contains(position))
+
+		// Keep this test serial while inspecting slots returned to the pool.
+		slots := matches.slots
+		matches.release()
+		assert.Equal(t, make([]bucketPosition, len(slots)), slots)
+	})
+
+	t.Run("OverLimit", func(t *testing.T) {
+		matches := newMatchedPositions(1 << maxPooledPositionBits)
+		assert.Nil(t, matches.owner)
+		matches.release()
+	})
+
+	t.Run("Empty", func(t *testing.T) {
+		(matchedPositions{}).release()
+	})
 }
