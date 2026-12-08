@@ -42,6 +42,15 @@ func BenchmarkCustomHashSet_BytesLookup(b *testing.B) {
 			_ = set.sum(hash, values[i])
 			hashScratch.Put(hash)
 		}},
+		{"FreshHashHit", func(i int) {
+			var hash maphash.Hash
+			_ = set.contains(set.sum(&hash, values[i]), values[i])
+		}},
+		{"DirectMapHit", func(i int) {
+			value := values[i]
+			stored, ok := set.values[maphash.Bytes(set.seed, value)]
+			_ = ok && bytes.Equal(stored, value)
+		}},
 		{"DirectHash", func(i int) { _ = maphash.Bytes(set.seed, values[i]) }},
 		{"Bucket", func(i int) { _ = set.contains(sums[i], values[i]) }},
 	} {
@@ -65,6 +74,12 @@ func BenchmarkCustomHashSet_BytesLookup(b *testing.B) {
 		for b.Loop() {
 			_ = collisions.Contains(values[i%64])
 			i++
+		}
+	})
+	b.Run("CollisionMiss", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			_ = collisions.Contains(missing[0])
 		}
 	})
 }
