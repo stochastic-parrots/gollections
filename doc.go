@@ -80,7 +80,7 @@
 //     A hybrid structure combining Map lookups with Heap ordering.
 //
 //   - [github.com/stochastic-parrots/gollections/set]:
-//     Unique comparable values or arbitrary values identified by derived keys.
+//     Unique values identified by Go equality or a custom hasher.
 //
 //   - [github.com/stochastic-parrots/gollections/disjointset]:
 //     Union-find over fixed integer ranges, using union by rank or size.

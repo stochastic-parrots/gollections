@@ -11,19 +11,19 @@ import (
 )
 
 func TestConstructorsImplementHeap(t *testing.T) {
-	assert.IsType(t, (*heap.BinaryHeap[int])(nil), heap.NewBinary(cmp.Less[int], 0))
-	var _ heap.Heap[int] = heap.NewBinary(cmp.Less[int], 0)
-	var _ heap.Heap[int] = heap.NewOrderedBinary[int](heap.Min, 0)
-	var _ heap.Heap[int] = heap.NewOrderedBinary[int](heap.Max, 0)
-	var _ heap.Heap[int] = heap.BinaryClone(cmp.Less[int], []int{1})
+	assert.IsType(t, (*heap.BinaryHeap[int])(nil), heap.NewBinaryFunc(cmp.Less[int], 0))
+	var _ heap.Heap[int] = heap.NewBinaryFunc(cmp.Less[int], 0)
+	var _ heap.Heap[int] = heap.NewBinary[int](heap.Min, 0)
+	var _ heap.Heap[int] = heap.NewBinary[int](heap.Max, 0)
+	var _ heap.Heap[int] = heap.BinaryCloneFunc(cmp.Less[int], []int{1})
 }
 
 func TestBinaryConstructors_NilComparator(t *testing.T) {
 	constructors := map[string]func(){
-		"New":     func() { heap.NewBinary[int](nil, 0) },
-		"From":    func() { heap.BinaryFrom[int](nil, nil) },
-		"Clone":   func() { heap.BinaryClone[int](nil, nil) },
-		"FromSeq": func() { heap.BinaryFromSeq(nil, slices.Values([]int(nil))) },
+		"New":     func() { heap.NewBinaryFunc[int](nil, 0) },
+		"From":    func() { heap.BinaryFromFunc[int](nil, nil) },
+		"Clone":   func() { heap.BinaryCloneFunc[int](nil, nil) },
+		"FromSeq": func() { heap.BinaryFromSeqFunc(nil, slices.Values([]int(nil))) },
 	}
 	for name, construct := range constructors {
 		t.Run(name, func(t *testing.T) {
@@ -32,21 +32,21 @@ func TestBinaryConstructors_NilComparator(t *testing.T) {
 	}
 }
 
-func TestNewBinary(t *testing.T) {
+func TestNewBinaryFunc(t *testing.T) {
 	t.Run("Custom", func(t *testing.T) {
-		assertHeapBehavior(t, heap.NewBinary(cmp.Less[int], 0), []int{1, 2, 3})
+		assertHeapBehavior(t, heap.NewBinaryFunc(cmp.Less[int], 0), []int{1, 2, 3})
 	})
 	t.Run("Min", func(t *testing.T) {
-		assertHeapBehavior(t, heap.NewOrderedBinary[int](heap.Min, 0), []int{1, 2, 3})
+		assertHeapBehavior(t, heap.NewBinary[int](heap.Min, 0), []int{1, 2, 3})
 	})
 	t.Run("Max", func(t *testing.T) {
-		assertHeapBehavior(t, heap.NewOrderedBinary[int](heap.Max, 0), []int{3, 2, 1})
+		assertHeapBehavior(t, heap.NewBinary[int](heap.Max, 0), []int{3, 2, 1})
 	})
 }
 
-func TestBinaryFrom(t *testing.T) {
+func TestBinaryFromFunc(t *testing.T) {
 	data := []int{3, 1, 2}
-	h := heap.BinaryFrom(cmp.Less[int], data)
+	h := heap.BinaryFromFunc(cmp.Less[int], data)
 
 	assert.Equal(t, []int{1, 2, 3}, slices.Collect(func(yield func(int) bool) {
 		for _, value := range h.Drain() {
@@ -57,9 +57,9 @@ func TestBinaryFrom(t *testing.T) {
 	}))
 }
 
-func TestBinaryClone(t *testing.T) {
+func TestBinaryCloneFunc(t *testing.T) {
 	data := []int{3, 1, 2}
-	h := heap.BinaryClone(cmp.Less[int], data)
+	h := heap.BinaryCloneFunc(cmp.Less[int], data)
 	assert.Equal(t, []int{3, 1, 2}, data)
 	data[0] = 9
 	_, ok := h.Replace(0)
@@ -75,7 +75,7 @@ func TestBinaryClone(t *testing.T) {
 	}))
 }
 
-func TestBinaryFromSeq(t *testing.T) {
+func TestBinaryFromSeqFunc(t *testing.T) {
 	calls := 0
 	seq := func(yield func(int) bool) {
 		calls++
@@ -85,25 +85,25 @@ func TestBinaryFromSeq(t *testing.T) {
 			}
 		}
 	}
-	h := heap.BinaryFromSeq(cmp.Less[int], seq)
+	h := heap.BinaryFromSeqFunc(cmp.Less[int], seq)
 	assert.Equal(t, 1, calls)
 	assert.Equal(t, []int{1, 2, 3}, drain(h))
 }
 
-func TestOrderedBinaryFromSeq(t *testing.T) {
-	minHeap := heap.OrderedBinaryFromSeq(heap.Min, slices.Values([]int{3, 1, 2}))
-	maxHeap := heap.OrderedBinaryFromSeq(heap.Max, slices.Values([]int{3, 1, 2}))
+func TestBinaryFromSeq(t *testing.T) {
+	minHeap := heap.BinaryFromSeq(heap.Min, slices.Values([]int{3, 1, 2}))
+	maxHeap := heap.BinaryFromSeq(heap.Max, slices.Values([]int{3, 1, 2}))
 	assert.Equal(t, []int{1, 2, 3}, drain(minHeap))
 	assert.Equal(t, []int{3, 2, 1}, drain(maxHeap))
-	assert.True(t, heap.OrderedBinaryFromSeq(heap.Min, slices.Values([]int(nil))).IsEmpty())
+	assert.True(t, heap.BinaryFromSeq(heap.Min, slices.Values([]int(nil))).IsEmpty())
 }
 
 func TestEmptySliceConstructors(t *testing.T) {
 	for name, construct := range map[string]func() heap.Heap[int]{
-		"BinaryFromNil":    func() heap.Heap[int] { return heap.BinaryFrom(cmp.Less[int], []int(nil)) },
-		"BinaryFromEmpty":  func() heap.Heap[int] { return heap.BinaryFrom(cmp.Less[int], make([]int, 0, 4)) },
-		"BinaryCloneNil":   func() heap.Heap[int] { return heap.BinaryClone(cmp.Less[int], []int(nil)) },
-		"BinaryCloneEmpty": func() heap.Heap[int] { return heap.BinaryClone(cmp.Less[int], make([]int, 0, 4)) },
+		"BinaryFromNil":    func() heap.Heap[int] { return heap.BinaryFromFunc(cmp.Less[int], []int(nil)) },
+		"BinaryFromEmpty":  func() heap.Heap[int] { return heap.BinaryFromFunc(cmp.Less[int], make([]int, 0, 4)) },
+		"BinaryCloneNil":   func() heap.Heap[int] { return heap.BinaryCloneFunc(cmp.Less[int], []int(nil)) },
+		"BinaryCloneEmpty": func() heap.Heap[int] { return heap.BinaryCloneFunc(cmp.Less[int], make([]int, 0, 4)) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			values := construct()

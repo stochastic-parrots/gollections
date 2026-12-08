@@ -1,6 +1,7 @@
 package set_test
 
 import (
+	"hash/maphash"
 	"testing"
 
 	"github.com/stochastic-parrots/gollections/set"
@@ -14,17 +15,18 @@ func BenchmarkIsDisjoint(b *testing.B) {
 		right.Add(size + value)
 	}
 	leftView, rightView := set.AsReadonly(left), set.AsReadonly(right)
+	hasher := maphash.ComparableHasher[int]{}
 
-	b.Run("HashSet", func(b *testing.B) {
+	b.Run("HashSetMethod", func(b *testing.B) {
 		b.ReportAllocs()
 		for b.Loop() {
-			_ = set.IsDisjoint(left, right)
+			_ = left.IsDisjoint(right)
 		}
 	})
 	b.Run("Readonly", func(b *testing.B) {
 		b.ReportAllocs()
 		for b.Loop() {
-			_ = set.IsDisjoint(leftView, rightView)
+			_ = set.IsDisjoint(hasher, leftView, rightView)
 		}
 	})
 }

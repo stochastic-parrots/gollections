@@ -8,14 +8,15 @@ import (
 )
 
 // PairingHeapPriorityMap is an indexed, pointer-based pairing heap. Its zero value is invalid;
-// use NewPairingHeap or NewOrderedPairingHeap.
+// use NewPairingHeapFunc or NewPairingHeap.
 // Keys must equal themselves; Set and Improve panic for non-reflexive keys.
 type PairingHeapPriorityMap[K comparable, P any] = prioritymap.PairingPriorityMap[K, P]
 
 var _ PriorityMap[int, any] = &prioritymap.PairingPriorityMap[int, any]{}
 
-// NewPairingHeap creates an indexed pairing-heap priority map with a stable
-// strict-weak-order predicate. Choose it when priority improvements are frequent.
+// NewPairingHeapFunc creates an indexed pairing-heap priority map with a stable
+// strict-weak-order predicate. hasPriority(a, b) returns true when a has
+// higher priority than b. Choose it when priority improvements are frequent.
 // It panics for a nil predicate. The freelist retains at most capacity nodes;
 // zero capacity disables freelist retention.
 // An improvement performs a lookup, at most one cut, and one heap link, so its
@@ -49,14 +50,14 @@ var _ PriorityMap[int, any] = &prioritymap.PairingPriorityMap[int, any]{}
 //	Clear()                  O(C)
 //
 // Complexity: O(capacity).
-func NewPairingHeap[K comparable, P any](hasPriority func(P, P) bool, capacity int) *PairingHeapPriorityMap[K, P] {
+func NewPairingHeapFunc[K comparable, P any](hasPriority func(P, P) bool, capacity int) *PairingHeapPriorityMap[K, P] {
 	if hasPriority == nil {
 		panic("prioritymap: nil priority comparator")
 	}
 	return prioritymap.NewPairingPriorityMapWithCapacity[K](capacity, hasPriority)
 }
 
-// NewOrderedPairingHeap creates an empty priority map using P's natural order.
+// NewPairingHeap creates an empty priority map using P's natural order.
 // An improvement performs a lookup, at most one cut, and one heap link, so its
 // immediate heap work is O(1). Pop later consolidates children in two passes.
 // The amortized rows account for this deferred work across mixed operations,
@@ -88,9 +89,9 @@ func NewPairingHeap[K comparable, P any](hasPriority func(P, P) bool, capacity i
 //	Clear()                  O(C)
 //
 // Complexity: O(capacity).
-func NewOrderedPairingHeap[K comparable, P cmp.Ordered](order Order, capacity int) *PairingHeapPriorityMap[K, P] {
+func NewPairingHeap[K comparable, P cmp.Ordered](order Order, capacity int) *PairingHeapPriorityMap[K, P] {
 	if order == Max {
-		return NewPairingHeap[K](ordering.Max[P](), capacity)
+		return NewPairingHeapFunc[K](ordering.Max[P](), capacity)
 	}
-	return NewPairingHeap[K](ordering.Min[P](), capacity)
+	return NewPairingHeapFunc[K](ordering.Min[P](), capacity)
 }

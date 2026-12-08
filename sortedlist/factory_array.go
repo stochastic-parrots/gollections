@@ -8,7 +8,7 @@ import (
 )
 
 // ArraySortedList is a slice-backed SortedList. Its zero value is invalid;
-// use NewArray or NewOrderedArray.
+// use NewArrayFunc or NewArray.
 type ArraySortedList[T any] = sortedlist.ArraySortedList[T]
 
 var _ SortedList[int] = &sortedlist.ArraySortedList[int]{}
@@ -26,7 +26,7 @@ func orderedCompare[T cmp.Ordered](order Order) func(T, T) int {
 	return cmp.Compare[T]
 }
 
-// NewArray creates an empty sorted list using a stable cmp.Compare-compatible
+// NewArrayFunc creates an empty sorted list using a stable cmp.Compare-compatible
 // comparator. Choose it for O(log N) lookup and O(1) indexed access when
 // single-value insertion or removal at O(N) cost is acceptable.
 // The comparator must remain stable for the lifetime of the list.
@@ -63,13 +63,13 @@ func orderedCompare[T cmp.Ordered](order Order) func(T, T) int {
 //	String()          O(1)
 //
 // Complexity: O(capacity).
-func NewArray[T any](compare func(T, T) int, capacity int) *ArraySortedList[T] {
+func NewArrayFunc[T any](compare func(T, T) int, capacity int) *ArraySortedList[T] {
 	checkCompare(compare)
 	return sortedlist.NewArraySortedList(capacity, compare)
 }
 
-// ArrayFrom sorts data in place and transfers ownership of its backing array.
-// The caller must stop using data and every alias afterward. Use ArrayClone to preserve it.
+// ArrayFromFunc sorts data in place and transfers ownership of its backing array.
+// The caller must stop using data and every alias afterward. Use ArrayCloneFunc to preserve it.
 // The comparator must be non-nil and provide a stable cmp.Compare-compatible order.
 //
 // Performance Summary (Time Complexity):
@@ -104,12 +104,12 @@ func NewArray[T any](compare func(T, T) int, capacity int) *ArraySortedList[T] {
 //	String()          O(1)
 //
 // Complexity: O(len(data) log len(data)).
-func ArrayFrom[T any](compare func(T, T) int, data []T) *ArraySortedList[T] {
+func ArrayFromFunc[T any](compare func(T, T) int, data []T) *ArraySortedList[T] {
 	checkCompare(compare)
 	return sortedlist.NewArraySortedListFromSlice(data, compare)
 }
 
-// ArrayClone sorts an independent shallow copy of data and does not modify or retain its backing array.
+// ArrayCloneFunc sorts an independent shallow copy of data and does not modify or retain its backing array.
 // The comparator must be non-nil and provide a stable cmp.Compare-compatible order.
 //
 // Performance Summary (Time Complexity):
@@ -144,12 +144,12 @@ func ArrayFrom[T any](compare func(T, T) int, data []T) *ArraySortedList[T] {
 //	String()          O(1)
 //
 // Complexity: O(len(data) log len(data)).
-func ArrayClone[T any](compare func(T, T) int, data []T) *ArraySortedList[T] {
+func ArrayCloneFunc[T any](compare func(T, T) int, data []T) *ArraySortedList[T] {
 	checkCompare(compare)
 	return sortedlist.NewArraySortedListCloneSlice(data, compare)
 }
 
-// ArrayFromSeq consumes seq once, then sorts new storage using compare.
+// ArrayFromSeqFunc consumes seq once, then sorts new storage using compare.
 // The comparator must be non-nil and provide a stable cmp.Compare-compatible order.
 //
 // Performance Summary (Time Complexity):
@@ -184,12 +184,12 @@ func ArrayClone[T any](compare func(T, T) int, data []T) *ArraySortedList[T] {
 //	String()          O(1)
 //
 // Complexity: O(N log N), where N is the number of values yielded by seq.
-func ArrayFromSeq[T any](compare func(T, T) int, seq iter.Seq[T]) *ArraySortedList[T] {
+func ArrayFromSeqFunc[T any](compare func(T, T) int, seq iter.Seq[T]) *ArraySortedList[T] {
 	checkCompare(compare)
 	return sortedlist.NewArraySortedListFromSeq(seq, compare)
 }
 
-// NewOrderedArray creates an empty sorted list using T's natural order in the selected direction.
+// NewArray creates an empty sorted list using T's natural order in the selected direction.
 //
 // Performance Summary (Time Complexity):
 //
@@ -223,12 +223,12 @@ func ArrayFromSeq[T any](compare func(T, T) int, seq iter.Seq[T]) *ArraySortedLi
 //	String()          O(1)
 //
 // Complexity: O(capacity).
-func NewOrderedArray[T cmp.Ordered](order Order, capacity int) *ArraySortedList[T] {
-	return NewArray(orderedCompare[T](order), capacity)
+func NewArray[T cmp.Ordered](order Order, capacity int) *ArraySortedList[T] {
+	return NewArrayFunc(orderedCompare[T](order), capacity)
 }
 
-// OrderedArrayFrom sorts data in place using T's natural order and transfers its backing array.
-// The caller must stop using data and every alias afterward. Use OrderedArrayClone to preserve it.
+// ArrayFrom sorts data in place using T's natural order and transfers its backing array.
+// The caller must stop using data and every alias afterward. Use ArrayClone to preserve it.
 //
 // Performance Summary (Time Complexity):
 //
@@ -262,11 +262,11 @@ func NewOrderedArray[T cmp.Ordered](order Order, capacity int) *ArraySortedList[
 //	String()          O(1)
 //
 // Complexity: O(len(data) log len(data)).
-func OrderedArrayFrom[T cmp.Ordered](order Order, data []T) *ArraySortedList[T] {
-	return ArrayFrom(orderedCompare[T](order), data)
+func ArrayFrom[T cmp.Ordered](order Order, data []T) *ArraySortedList[T] {
+	return ArrayFromFunc(orderedCompare[T](order), data)
 }
 
-// OrderedArrayClone sorts an independent shallow copy of data using T's natural order.
+// ArrayClone sorts an independent shallow copy of data using T's natural order.
 //
 // Performance Summary (Time Complexity):
 //
@@ -300,11 +300,11 @@ func OrderedArrayFrom[T cmp.Ordered](order Order, data []T) *ArraySortedList[T] 
 //	String()          O(1)
 //
 // Complexity: O(len(data) log len(data)).
-func OrderedArrayClone[T cmp.Ordered](order Order, data []T) *ArraySortedList[T] {
-	return ArrayClone(orderedCompare[T](order), data)
+func ArrayClone[T cmp.Ordered](order Order, data []T) *ArraySortedList[T] {
+	return ArrayCloneFunc(orderedCompare[T](order), data)
 }
 
-// OrderedArrayFromSeq consumes seq once, then sorts the values using T's natural order.
+// ArrayFromSeq consumes seq once, then sorts the values using T's natural order.
 //
 // Performance Summary (Time Complexity):
 //
@@ -338,6 +338,6 @@ func OrderedArrayClone[T cmp.Ordered](order Order, data []T) *ArraySortedList[T]
 //	String()          O(1)
 //
 // Complexity: O(N log N), where N is the number of values yielded by seq.
-func OrderedArrayFromSeq[T cmp.Ordered](order Order, seq iter.Seq[T]) *ArraySortedList[T] {
-	return ArrayFromSeq(orderedCompare[T](order), seq)
+func ArrayFromSeq[T cmp.Ordered](order Order, seq iter.Seq[T]) *ArraySortedList[T] {
+	return ArrayFromSeqFunc(orderedCompare[T](order), seq)
 }

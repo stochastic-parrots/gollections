@@ -126,7 +126,7 @@ behavior. It installs the latest golangci-lint v2 release before each run and
 runs gopls hint diagnostics. CI and the pre-commit lint hook also follow the
 latest linter release. Local lint needs network access to check for updates;
 a new release may introduce diagnostics that need configuration or source
-changes. CI uses Go 1.24 for lint and tests both Go 1.24 and stable Go.
+changes. CI uses Go 1.27 for lint and tests both Go 1.27 and stable Go.
 CI enforces at least 95% statement coverage across library packages, excluding
 `internal/benchmarks`. Codecov checks 100% coverage of changed lines. Branch
 rules require both Go test jobs, lint, coverage upload, PR validation, and the

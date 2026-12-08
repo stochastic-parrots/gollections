@@ -3,7 +3,6 @@ package set
 import (
 	"iter"
 
-	"github.com/stochastic-parrots/gollections"
 	"github.com/stochastic-parrots/gollections/internal/set"
 )
 
@@ -21,7 +20,7 @@ var (
 )
 
 // NewHashSet creates an empty hash set. Choose it when Go equality defines
-// value identity; use [NewKeyedHashSet] when identity needs a derived key.
+// value identity. Use [NewHashSetWithHasher] for a custom identity policy.
 //
 // N is the current number of values (Len()). C is the number of allocated
 // map slots, which can exceed N after preallocation or removals.
@@ -84,36 +83,7 @@ func HashSetFrom[T comparable](data []T) *HashSet[T] { return set.NewHashSetFrom
 //	Clear()            O(C)
 //	MarshalJSON()      O(C)
 //
-// Complexity: O(N) on average, where N is the number of values yielded by seq.
+// The bound excludes the cost of traversing seq.
+//
+// Complexity: O(number of yielded values) Amortized on average.
 func HashSetFromSeq[T comparable](seq iter.Seq[T]) *HashSet[T] { return set.NewHashSetFromSeq(seq) }
-
-// HashSetFromCollection uses values.Len() as the initial capacity and
-// consumes values.All() once into independent map storage.
-//
-// C is the number of allocated slots in the result's map. For construction,
-// N is values.Len(), L is the cost of computing it, and A is the cost of a
-// full traversal of values.All(). A map-backed collection can have more
-// allocated slots than the number of values it yields.
-//
-// Performance Summary (Time Complexity):
-//
-//	Operation          Time Complexity
-//	----------------   ---------------
-//	IsEmpty()          O(1)
-//	Len()              O(1)
-//	All()              O(C)
-//	Enumerate()        O(C)
-//	Contains(x)        O(1) on average
-//	Add(xs... T)       O(len(xs)) on average
-//	Remove(xs... T)    O(len(xs)) on average
-//	Clear()            O(C)
-//	MarshalJSON()      O(C)
-//
-// Complexity: O(N) on average plus L and A.
-func HashSetFromCollection[T comparable](values gollections.Collection[T]) *HashSet[T] {
-	result := NewHashSet[T](values.Len())
-	for value := range values.All() {
-		result.Add(value)
-	}
-	return result
-}

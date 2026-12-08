@@ -5,7 +5,7 @@
 // operations such as Insert, Set, or Reverse. Replace is allowed only when the
 // new value preserves sorted order. The list order is derived from the
 // comparator selected at construction time and is preserved after every
-// mutation. [NewOrderedArray] supplies that comparator for a cmp.Ordered type in
+// mutation. [NewArray] supplies that comparator for a cmp.Ordered type in
 // ascending or descending order.
 //
 // A sorted list is a good fit when data is built once or updated occasionally
@@ -15,9 +15,9 @@
 // a heap, priority map, or a future tree/skip-list implementation depending on
 // the access pattern.
 //
-// Use [NewOrderedArray], [OrderedArrayFrom], [OrderedArrayClone], or
-// [OrderedArrayFromSeq] when T satisfies cmp.Ordered and natural order is enough.
-// Use [NewArray], [ArrayFrom], [ArrayClone], or [ArrayFromSeq] for a custom
+// Use [NewArray], [ArrayFrom], [ArrayClone], or
+// [ArrayFromSeq] when T satisfies cmp.Ordered and natural order is enough.
+// Use [NewArrayFunc], [ArrayFromFunc], [ArrayCloneFunc], or [ArrayFromSeqFunc] for a custom
 // comparator. The comparator must remain stable and define the same ordering
 // for construction, lookup, replacement, and removal. The relative order of
 // equivalent values is unspecified; include a tie-breaker if it matters.
@@ -78,7 +78,7 @@
 //     and O(N) single-element insertion/removal.
 //
 // Direct constructors build sorted lists from empty capacity, slices, cloned
-// slices, or iterators. [ArrayFrom] and [OrderedArrayFrom] sort the supplied
+// slices, or iterators. [ArrayFromFunc] and [ArrayFrom] sort the supplied
 // slice in place and transfer ownership of its backing array. The caller must
 // stop using the slice and every alias afterward. Clone constructors preserve
 // the source through an independent shallow copy. FromSeq constructors consume
