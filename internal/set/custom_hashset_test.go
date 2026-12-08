@@ -768,3 +768,32 @@ func TestCustomHashSet_SymmetricDifferenceWithSingleOperand(t *testing.T) {
 	assert.Equal(t, 1, set.SymmetricDifferenceWith(customHashSetFrom([]record{{ID: 1, Name: "remove"}}, recordID)))
 	assert.ElementsMatch(t, []record{{ID: 2}}, slices.Collect(set.All()))
 }
+
+func TestCustomHashSet_RelationsConcurrentReads(t *testing.T) {
+	left := customHashSetFrom([]record{{ID: 1}, {ID: 2}, {ID: 3}}, recordID)
+	equal := customHashSetFrom([]record{{ID: 1}, {ID: 2}, {ID: 3}}, recordID)
+	larger := customHashSetFrom([]record{{ID: 1}, {ID: 2}, {ID: 3}, {ID: 4}}, recordID)
+	for _, name := range []string{"FirstReader", "SecondReader", "ThirdReader", "FourthReader"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			for range 1000 {
+				assert.True(t, left.Equal(equal))
+				assert.True(t, left.IsSubset(larger))
+				assert.True(t, left.IsProperSubset(larger))
+				assert.Equal(t, 3, left.Intersection(larger).Len())
+			}
+		})
+	}
+}
+
+func TestMatchedPositions_Reuse(t *testing.T) {
+	matches := newMatchedPositions(10)
+	matches.add(bucketPosition{sum: 42, idx: 0})
+	matches.release()
+	next := newMatchedPositions(10)
+	assert.Zero(t, next.size)
+	assert.False(t, next.contains(bucketPosition{sum: 42, idx: 0}))
+	next.release()
+	newMatchedPositions(1 << maxPooledPositionBits).release()
+	(matchedPositions{}).release()
+}
