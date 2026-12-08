@@ -306,9 +306,10 @@ func (set *CustomHashSet[T]) Intersection(others ...*CustomHashSet[T]) *CustomHa
 	}
 
 	// Start with the smallest operand to limit the size of the result's index.
-	var hash maphash.Hash
+	hash := hashScratch.Get().(*maphash.Hash)
+	defer hashScratch.Put(hash)
 	smallest := others[smallestIdx]
-	matches := set.matchingPositions(&hash, smallest.Len(), smallest.All())
+	matches := set.matchingPositions(hash, smallest.Len(), smallest.All())
 	result := NewCustomHashSet(set.hasher, matches.size)
 	for _, position := range matches.slots {
 		if position.idx == 0 {
@@ -316,15 +317,16 @@ func (set *CustomHashSet[T]) Intersection(others ...*CustomHashSet[T]) *CustomHa
 		}
 		position.idx--
 		value := set.valueAt(position)
-		result.insertDistinct(result.sum(&hash, value), value)
+		result.insertDistinct(result.sum(hash, value), value)
 	}
+	matches.release()
 
 	for _, other := range others {
 		if result.IsEmpty() {
 			break
 		}
 		if other != set && other != smallest {
-			IntersectCustomHashSetSeq(result, &hash, other.Len(), other.All())
+			IntersectCustomHashSetSeq(result, hash, other.Len(), other.All())
 		}
 	}
 	return result
@@ -453,7 +455,11 @@ func (set *CustomHashSet[T]) UnionWith(others ...*CustomHashSet[T]) (added int) 
 // Complexity: O(C + len(others) + S + N*len(others)).
 func (set *CustomHashSet[T]) IntersectWith(others ...*CustomHashSet[T]) int {
 	initialSize := set.Len()
-	var hash maphash.Hash
+	if initialSize == 0 || len(others) == 0 {
+		return 0
+	}
+	hash := hashScratch.Get().(*maphash.Hash)
+	defer hashScratch.Put(hash)
 	for _, other := range others {
 		if set.IsEmpty() {
 			break
@@ -461,7 +467,7 @@ func (set *CustomHashSet[T]) IntersectWith(others ...*CustomHashSet[T]) int {
 		if other == set {
 			continue
 		}
-		IntersectCustomHashSetSeq(set, &hash, other.Len(), other.All())
+		IntersectCustomHashSetSeq(set, hash, other.Len(), other.All())
 	}
 	return initialSize - set.Len()
 }
@@ -543,6 +549,7 @@ func CustomHashSetDisjoint[T any](set *CustomHashSet[T], seq iter.Seq[T]) bool {
 func CustomHashSetMatchesAll[T any](set *CustomHashSet[T], length int, seq iter.Seq[T]) bool {
 	hash := hashScratch.Get().(*maphash.Hash)
 	matches := set.matchingPositions(hash, length, seq)
+	defer matches.release()
 	hashScratch.Put(hash)
 	return matches.size == set.Len()
 }
@@ -558,6 +565,7 @@ func CustomHashSetProperSubsetSeq[T any](set *CustomHashSet[T], length int, seq 
 	}
 	hash := hashScratch.Get().(*maphash.Hash)
 	matches := newMatchedPositions(set.Len())
+	defer matches.release()
 	hasExtra := false
 	for value := range seq {
 		position := set.positionOf(hash, value)
@@ -586,12 +594,37 @@ type bucketPosition struct {
 type matchedPositions struct {
 	slots []bucketPosition
 	size  int
+	owner *[]bucketPosition // Keep the pooled header so release can return it directly.
 }
+
+// Bound each pooled index to 256 KiB; larger indexes are left to the GC.
+// Separate size classes prevent small operations from retaining a large index.
+const maxPooledPositionBits = 14
+
+var positionScratch [maxPooledPositionBits + 1]sync.Pool
 
 func newMatchedPositions(limit int) matchedPositions {
 	// Keep the load below two thirds to leave room for probes to terminate.
-	capacity := 1 << bits.Len(uint(limit)+uint(limit)/2)
-	return matchedPositions{slots: make([]bucketPosition, capacity)}
+	class := bits.Len(uint(limit) + uint(limit)/2)
+	capacity := 1 << class
+	if class > maxPooledPositionBits {
+		return matchedPositions{slots: make([]bucketPosition, capacity)}
+	}
+	if cached := positionScratch[class].Get(); cached != nil {
+		owner := cached.(*[]bucketPosition)
+		return matchedPositions{slots: *owner, owner: owner}
+	}
+	slots := make([]bucketPosition, capacity)
+	return matchedPositions{slots: slots, owner: &slots}
+}
+
+func (matches matchedPositions) release() {
+	if matches.owner == nil {
+		return
+	}
+	clear(matches.slots)
+	class := bits.Len(uint(len(matches.slots))) - 1
+	positionScratch[class].Put(matches.owner)
 }
 
 func (matches matchedPositions) findSlot(position bucketPosition) int {
@@ -647,6 +680,7 @@ func CustomHashSetEqualsSeq[T any](set *CustomHashSet[T], length int, seq iter.S
 func (set *CustomHashSet[T]) countContainedPositions(seq iter.Seq[T]) (count int, contained bool) {
 	hash := hashScratch.Get().(*maphash.Hash)
 	matches := newMatchedPositions(set.Len())
+	defer matches.release()
 	for value := range seq {
 		position := set.positionOf(hash, value)
 		if position.idx < 0 {
@@ -682,11 +716,21 @@ func (set *CustomHashSet[T]) matchingPositions(hash *maphash.Hash, length int, s
 // IntersectCustomHashSetSeq keeps the set's representatives that occur in seq.
 func IntersectCustomHashSetSeq[T any](set *CustomHashSet[T], hash *maphash.Hash, length int, seq iter.Seq[T]) {
 	matches := set.matchingPositions(hash, length, seq)
+	defer matches.release()
 	if matches.size == set.Len() {
 		return
 	}
 	if matches.size == 0 {
 		set.Clear()
+		return
+	}
+	if len(set.collisions) == 0 {
+		for sum := range set.values {
+			if !matches.contains(bucketPosition{sum: sum}) {
+				delete(set.values, sum)
+			}
+		}
+		set.size = matches.size
 		return
 	}
 	for sum := range set.values {

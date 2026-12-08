@@ -768,3 +768,44 @@ func TestCustomHashSet_SymmetricDifferenceWithSingleOperand(t *testing.T) {
 	assert.Equal(t, 1, set.SymmetricDifferenceWith(customHashSetFrom([]record{{ID: 1, Name: "remove"}}, recordID)))
 	assert.ElementsMatch(t, []record{{ID: 2}}, slices.Collect(set.All()))
 }
+
+func TestCustomHashSet_RelationsConcurrentReads(t *testing.T) {
+	left := customHashSetFrom([]record{{ID: 1}, {ID: 2}, {ID: 3}}, recordID)
+	equal := customHashSetFrom([]record{{ID: 1}, {ID: 2}, {ID: 3}}, recordID)
+	larger := customHashSetFrom([]record{{ID: 1}, {ID: 2}, {ID: 3}, {ID: 4}}, recordID)
+	for _, name := range []string{"FirstReader", "SecondReader", "ThirdReader", "FourthReader"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			for range 1000 {
+				assert.True(t, left.Equal(equal))
+				assert.True(t, left.IsSubset(larger))
+				assert.True(t, left.IsProperSubset(larger))
+				assert.Equal(t, 3, left.Intersection(larger).Len())
+			}
+		})
+	}
+}
+
+func TestMatchedPositions_Release(t *testing.T) {
+	t.Run("ClearsReleasedSlots", func(t *testing.T) {
+		matches := newMatchedPositions(10)
+		position := bucketPosition{sum: 42, idx: 0}
+		matches.add(position)
+		require.True(t, matches.contains(position))
+
+		// Keep this test serial while inspecting slots returned to the pool.
+		slots := matches.slots
+		matches.release()
+		assert.Equal(t, make([]bucketPosition, len(slots)), slots)
+	})
+
+	t.Run("OverLimit", func(t *testing.T) {
+		matches := newMatchedPositions(1 << maxPooledPositionBits)
+		assert.Nil(t, matches.owner)
+		matches.release()
+	})
+
+	t.Run("Empty", func(t *testing.T) {
+		(matchedPositions{}).release()
+	})
+}
