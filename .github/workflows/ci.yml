@@ -31,6 +31,10 @@ jobs:
           if [[ "$PR_BASE" == develop ]]; then
             exit 0
           fi
+          # Allow the documentation stack to be reviewed one package at a time.
+          if [[ "$PR_HEAD_REPOSITORY" == "$REPOSITORY" && "$PR_BASE" == docs/structure-readme-* && "$PR_HEAD" == docs/structure-readme-* ]]; then
+            exit 0
+          fi
           if [[ "$PR_BASE" == main && "$PR_HEAD_REPOSITORY" == "$REPOSITORY" && ( "$PR_HEAD" == develop || "$PR_HEAD" == release/* ) ]]; then
             exit 0
           fi
