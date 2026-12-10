@@ -39,6 +39,9 @@ Use this file to orient quickly, then rely on
   `algorithms`; benchmark entrypoints and timer control go in `suites`. Model
   suites after the existing `heap` and `prioritymap` suites. Adapters normalize
   APIs only; they must not invent behavior.
+- Data structure README or implementation change: follow
+  [readme-format.md](readme-format.md) to write and maintain package guidance,
+  examples, and benchmark results.
 - Docs or examples: read `Documentation`; every constructor needs a table
   containing only interface methods and their Big O costs. Document the
   constructor's own cost only on the final `Complexity:` line before its
