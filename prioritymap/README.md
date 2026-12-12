@@ -16,7 +16,7 @@ membership without priorities, see [set](../set/README.md).
 | --- | --- |
 | Binary heap | General-purpose choice with contiguous storage and logarithmic updates and removal. Slice growth can make an individual insertion linear. |
 | Pairing heap | Frequent priority improvements perform constant immediate heap work; consolidation is deferred to later operations, which can individually visit many children. |
-| Radix heap | Monotone minimum queues with unsigned integer priorities, such as Dijkstra with non-negative integer weights. The caller must maintain the lower bound described below. |
+| Radix heap | Monotone minimum queues with non-negative integer priorities, such as Dijkstra with non-negative integer weights. The caller must maintain the lower bound described below. |
 
 ## Usage
 
